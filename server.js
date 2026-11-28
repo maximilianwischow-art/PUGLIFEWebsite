@@ -327,6 +327,9 @@ import {
   fetchForeverCharacterKnownRecipes as wowForeverFetchCharacterKnownRecipes,
   fetchForeverRecipeDetail as wowForeverFetchRecipeDetail,
   fetchForeverProfessionRecipeCatalog as wowForeverFetchProfessionRecipeCatalog,
+  fetchForeverGuildDocument as wowForeverFetchGuildDocument,
+  mapGuildRosterMember as wowForeverMapGuildRosterMember,
+  fetchForeverCharacterStatistics as wowForeverFetchCharacterStatistics,
   foreverSlugFromCharacterName as wowForeverSlugFromCharacterName,
   normalizeForeverNameKey as wowForeverNormalizeNameKey,
 } from "./lib/wow-forever-guild.mjs";
@@ -341,6 +344,16 @@ import {
   roleForForeverSpec,
   suggestDungeonGroups,
 } from "./lib/forever-dungeons.mjs";
+import {
+  weeklyCountersFromStatistics,
+  wingKillsFromStatistics,
+} from "./lib/forever-dungeon-leaderboard.mjs";
+import {
+  applyDungeonWeek,
+  readDungeonWeekStore,
+  rollDungeonWeek,
+  writeDungeonWeekStore,
+} from "./lib/forever-dungeon-week.mjs";
 
 /**
  * Phase 4 cutover flag. When set, `/api/profile/me/badges` reads from the
@@ -608,6 +621,16 @@ function sendDungeonFinderPage(_req, res) {
 }
 
 app.get(["/dungeon-finder", "/dungeon-finder/", "/dungeon-finder.html"], sendDungeonFinderPage);
+
+function sendDungeonLeaderboardPage(_req, res) {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.sendFile(path.join(publicDir, "dungeon-leaderboard.html"));
+}
+
+app.get(
+  ["/dungeon-leaderboard", "/dungeon-leaderboard/", "/dungeon-leaderboard.html"],
+  sendDungeonLeaderboardPage
+);
 
 function sendCraftMarketPage(_req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -1103,6 +1126,7 @@ const publicDataSnapshotPath = path.join(dataDir, "public-data-snapshots.json");
 const analyticsStorePath = path.join(dataDir, "site-analytics.json");
 /** Throttled approximate guild member counts for admin analytics timeline (Discord `with_counts`). */
 const discordMemberSamplesPath = path.join(dataDir, "discord-member-samples.json");
+const dungeonWeekPath = path.join(dataDir, "dungeon-week.json");
 const identityPublicSettingsPath = path.join(dataDir, "identity-public-settings.json");
 /** Primary on-disk guild character roster: Raid Helper signup identity ↔ Warcraft Logs names (mains + alts). Drives attendance linking, Events name resolution, and admin tooling. */
 const rhWclCharacterLinksPath = path.join(dataDir, "rh-wcl-character-links.json");
@@ -16889,8 +16913,11 @@ const foreverSetCache = new Map();
 /** @type {Map<number, { sourceUrl: string, bytes: Buffer|null, contentType: string, expiresAt: number }>} */
 const foreverItemIconCache = new Map();
 const FOREVER_DUNGEON_FINDER_CACHE_MS = 15 * 60 * 1000;
+const FOREVER_DUNGEON_LEADERBOARD_CACHE_MS = 15 * 60 * 1000;
 /** @type {{ expiresAt: number, body: object } | null} */
 let foreverDungeonFinderCache = null;
+/** @type {{ expiresAt: number, body: object } | null} */
+let foreverDungeonLeaderboardCache = null;
 
 function rememberForeverItemIconSource(itemId, sourceUrl) {
   const id = Number(itemId);
@@ -17225,6 +17252,113 @@ app.get("/api/wow-forever/dungeon-finder", async (req, res) => {
     });
   }
 });
+
+async function buildForeverDungeonLeaderboard() {
+  const token = await getBlizzardAccessToken();
+  const region = wowClassicRegion();
+  const locale = wowClassicLocale();
+  const roster = await wowForeverFetchGuildDocument({
+    token,
+    region,
+    guildSlug: wowForeverGuildSlug(),
+    locale,
+    pathSuffix: "roster",
+  });
+  const members = (Array.isArray(roster?.members) ? roster.members : [])
+    .map(wowForeverMapGuildRosterMember)
+    .filter((member) => member.slug);
+  const claimIndex = wowForeverBuildClaimIndex(wowForeverClaimsListAll());
+  const profileCache = new Map();
+  const linked = wowForeverAttachDiscordLinkStatus(members, claimIndex, (userId) => {
+    const uid = String(userId || "").trim();
+    if (!uid) return null;
+    if (profileCache.has(uid)) return profileCache.get(uid);
+    const profile = profileGetByUserId(uid);
+    profileCache.set(uid, profile);
+    return profile;
+  });
+  const queue = linked.slice();
+  let missing = 0;
+  const characters = [];
+  const workers = Array.from({ length: Math.min(6, queue.length) }, async () => {
+    while (queue.length) {
+      const member = queue.shift();
+      const slug = String(member.slug || "").trim().toLowerCase();
+      let statistics = null;
+      try {
+        statistics = await foreverBlizzardCall(() =>
+          wowForeverFetchCharacterStatistics({ token, region, locale, slug })
+        );
+      } catch (error) {
+        console.warn("[dungeon-leaderboard] statistics failed:", slug, error?.message || error);
+      }
+      if (!statistics) missing += 1;
+      characters.push({
+        slug,
+        characterName: member.characterName,
+        classId: member.classId,
+        className: member.className,
+        level: member.level,
+        discordLinked: Boolean(member.discordLinked),
+        userId: String(member.discord?.userId || "").trim(),
+        statsAvailable: Boolean(statistics),
+        kills: wingKillsFromStatistics(statistics),
+        counters: weeklyCountersFromStatistics(statistics),
+      });
+    }
+  });
+  await Promise.all(workers);
+  const store = readDungeonWeekStore(dungeonWeekPath);
+  const week = applyDungeonWeek(store, characters, new Date());
+  writeDungeonWeekStore(dungeonWeekPath, week.store);
+  return {
+    ok: true,
+    groups: week.groups,
+    guild: week.guild,
+    counters: week.counters,
+    week: week.week,
+    lastWeek: week.lastWeek,
+    characters: characters.length,
+    profiles: characters.length - missing,
+    fetchedAt: Date.now(),
+  };
+}
+
+/**
+ * GET /api/wow-forever/dungeon-leaderboard
+ * High-tier dungeon groups. Rank is wings cleared, then last-boss kills.
+ */
+app.get("/api/wow-forever/dungeon-leaderboard", async (req, res) => {
+  try {
+    const forceRefresh = String(req.query?.refresh || "").trim() === "1";
+    if (!forceRefresh && foreverDungeonLeaderboardCache && foreverDungeonLeaderboardCache.expiresAt > Date.now()) {
+      return res.json({ ...foreverDungeonLeaderboardCache.body, cacheHit: true });
+    }
+    const body = await buildForeverDungeonLeaderboard();
+    foreverDungeonLeaderboardCache = { expiresAt: Date.now() + FOREVER_DUNGEON_LEADERBOARD_CACHE_MS, body };
+    return res.json({ ...body, cacheHit: false });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    console.error("Forever dungeon leaderboard failed:", error?.message || error);
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      ok: false,
+      error: error?.message || "Failed to build the dungeon leaderboard",
+    });
+  }
+});
+
+setInterval(() => {
+  try {
+    const store = readDungeonWeekStore(dungeonWeekPath);
+    const rolled = rollDungeonWeek(store, new Date());
+    if (!rolled.rolled) return;
+    writeDungeonWeekStore(dungeonWeekPath, rolled.store);
+    foreverDungeonLeaderboardCache = null;
+    console.log("[dungeon-week] closed", rolled.closedWeekId);
+  } catch (error) {
+    console.warn("[dungeon-week]", error?.message || error);
+  }
+}, 30_000).unref();
 
 /**
  * GET /api/wow-forever/character/:slug/equipment
