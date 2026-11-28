@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="/styles.min.css?v=20261116plb-alliance-glb-v9" />
     <link rel="stylesheet" href="/tailwind.css?v=20260506tw1" />
     <link rel="stylesheet" href="/wow-forever-squad.css?v=20261116plb-alliance-glb-v9" />
-    <link rel="stylesheet" href="/guild-leaderboard.css?v=20261117plb-level60-v5" />
+    <link rel="stylesheet" href="/guild-leaderboard.css?v=20261127plb-gear-tier-v1" />
   </head>
   <body class="framework-bg-vivid wf-alliance">
     <div class="stars" id="stars" aria-hidden="true"></div>
@@ -61,6 +61,7 @@
         <nav class="glb-subnav" aria-label="Guild leaderboards">
           <a href="/guild-leaderboard" class="is-active" aria-current="page">Guild Leaderboard</a>
           <a href="/profession-leaderboard">Profession Leaderboard</a>
+          <a href="/dungeon-finder">Dungeon Finder</a>
           <a href="/market">Market Hall</a>
         </nav>
         <section class="card surface-elevated glb-hero-card" aria-labelledby="glb-title">
@@ -92,11 +93,13 @@
                   <th scope="col">Character</th>
                   <th scope="col">Race</th>
                   <th scope="col">Class</th>
+                  <th scope="col">T0</th>
+                  <th scope="col">T0.5</th>
                   <th scope="col">Reached 60</th>
                 </tr>
               </thead>
               <tbody id="glbLevel60Body">
-                <tr><td colspan="5" class="glb-empty">Loading level 60 race…</td></tr>
+                <tr><td colspan="7" class="glb-empty">Loading level 60 race…</td></tr>
               </tbody>
             </table>
           </div>
@@ -198,6 +201,6 @@
 
     <script defer src="/auth-ui.js?v=20261116plb-alliance-glb-v13"></script>
     <script defer src="/profession-icons.js?v=20261116plb-prof-icons-v1"></script>
-    <script defer src="/guild-leaderboard.js?v=20261117plb-level60-v5"></script>
+    <script defer src="/guild-leaderboard.js?v=20261127plb-gear-tier-v1"></script>
   </body>
 </html>

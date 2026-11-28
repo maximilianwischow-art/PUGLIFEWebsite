@@ -320,12 +320,27 @@ import {
   buildForeverClaimIndex as wowForeverBuildClaimIndex,
   buildForeverGuildLeaderboardStats as wowForeverBuildGuildLeaderboardStats,
   fetchForeverGuildRosterBundle as wowForeverFetchGuildRosterBundle,
+  fetchForeverCharacterEquipment as wowForeverFetchCharacterEquipment,
+  fetchForeverCharacterSets as wowForeverFetchCharacterSets,
+  foreverDungeonTierStatus as wowForeverDungeonTierStatus,
+  fetchForeverCharacterSpec as wowForeverFetchCharacterSpec,
   fetchForeverCharacterKnownRecipes as wowForeverFetchCharacterKnownRecipes,
   fetchForeverRecipeDetail as wowForeverFetchRecipeDetail,
   fetchForeverProfessionRecipeCatalog as wowForeverFetchProfessionRecipeCatalog,
   foreverSlugFromCharacterName as wowForeverSlugFromCharacterName,
   normalizeForeverNameKey as wowForeverNormalizeNameKey,
 } from "./lib/wow-forever-guild.mjs";
+import { readForeverGearSnapshot, recordForeverGearSnapshot } from "./lib/forever-gear-db.mjs";
+import {
+  annotateForeverGearBis,
+  foreverSpecFromBlizzard,
+  loadForeverBis,
+} from "./lib/wowhead-forever-bis.mjs";
+import {
+  missingForeverBis,
+  roleForForeverSpec,
+  suggestDungeonGroups,
+} from "./lib/forever-dungeons.mjs";
 
 /**
  * Phase 4 cutover flag. When set, `/api/profile/me/badges` reads from the
@@ -586,6 +601,13 @@ app.get(
   ["/profession-leaderboard", "/profession-leaderboard/", "/profession-leaderboard.html"],
   sendProfessionLeaderboardPage
 );
+
+function sendDungeonFinderPage(_req, res) {
+  res.setHeader("Cache-Control", "no-store, max-age=0");
+  res.sendFile(path.join(publicDir, "dungeon-finder.html"));
+}
+
+app.get(["/dungeon-finder", "/dungeon-finder/", "/dungeon-finder.html"], sendDungeonFinderPage);
 
 function sendCraftMarketPage(_req, res) {
   res.setHeader("Cache-Control", "no-store, max-age=0");
@@ -16856,6 +16878,139 @@ function wowForeverGuildCacheMs() {
   return Number.isFinite(n) && n >= 30_000 ? Math.floor(n) : 5 * 60 * 1000;
 }
 
+const FOREVER_EQUIPMENT_CACHE_MS = 15 * 60 * 1000;
+const FOREVER_ITEM_ICON_CACHE_MS = 60 * 60 * 1000;
+/** @type {Map<string, { expiresAt: number, payload: object }>} */
+const foreverEquipmentCache = new Map();
+/** @type {Map<string, { expiresAt: number, spec: object | null }>} */
+const foreverSpecCache = new Map();
+/** @type {Map<string, { expiresAt: number, sets: string[] }>} */
+const foreverSetCache = new Map();
+/** @type {Map<number, { sourceUrl: string, bytes: Buffer|null, contentType: string, expiresAt: number }>} */
+const foreverItemIconCache = new Map();
+const FOREVER_DUNGEON_FINDER_CACHE_MS = 15 * 60 * 1000;
+/** @type {{ expiresAt: number, body: object } | null} */
+let foreverDungeonFinderCache = null;
+
+function rememberForeverItemIconSource(itemId, sourceUrl) {
+  const id = Number(itemId);
+  const url = String(sourceUrl || "").trim();
+  if (!Number.isInteger(id) || id <= 0 || !url) return;
+  const existing = foreverItemIconCache.get(id);
+  if (existing && existing.sourceUrl === url) return;
+  foreverItemIconCache.set(id, { sourceUrl: url, bytes: null, contentType: "", expiresAt: 0 });
+}
+
+function foreverIconHostAllowed(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      host === "render.worldofwarcraft.com" ||
+      host === "wow.zamimg.com" ||
+      host.endsWith(".blizzard.com") ||
+      host.endsWith(".akamaized.net")
+    );
+  } catch {
+    return false;
+  }
+}
+
+function publicForeverEquipmentItem(item) {
+  if (!item || typeof item !== "object") return item;
+  const { iconSourceUrl, mediaHref, ...rest } = item;
+  return rest;
+}
+
+async function foreverCharacterSpec(slug, classId) {
+  const key = String(slug || "").trim().toLowerCase();
+  const cached = foreverSpecCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached;
+  const token = await getBlizzardAccessToken();
+  const live = await wowForeverFetchCharacterSpec({
+    token,
+    region: wowClassicRegion(),
+    locale: wowClassicLocale(),
+    slug: key,
+  });
+  const spec = foreverSpecFromBlizzard(classId, live?.name);
+  const publicSpec = spec ? { name: spec.name, specId: spec.specId } : null;
+  foreverSpecCache.set(key, {
+    expiresAt: Date.now() + (spec ? FOREVER_EQUIPMENT_CACHE_MS : 60_000),
+    spec: publicSpec,
+    key: spec?.key || "",
+  });
+  return foreverSpecCache.get(key);
+}
+
+async function decorateForeverEquipment(slug, classId, payload) {
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  let recent = [];
+  let decorated = items.map((item) => ({ ...item, bis: "" }));
+  let spec = null;
+  if (payload?.available && items.length) {
+    try {
+      recent = recordForeverGearSnapshot(slug, items);
+    } catch (error) {
+      console.warn("[forever-gear] snapshot failed:", error?.message || error);
+    }
+    try {
+      const resolved = await foreverCharacterSpec(slug, classId);
+      spec = resolved?.spec || null;
+      if (resolved?.key) {
+        const rows = await loadForeverBis(resolved.key);
+        decorated = annotateForeverGearBis(items, rows);
+      }
+    } catch (error) {
+      console.warn("[forever-gear] bis failed:", error?.message || error);
+    }
+  }
+  return {
+    ...payload,
+    items: decorated.map(publicForeverEquipmentItem),
+    sets: Array.isArray(payload?.sets) ? payload.sets : [],
+    recent,
+    spec,
+  };
+}
+
+async function foreverCharacterSets(slug) {
+  const key = String(slug || "").trim().toLowerCase();
+  if (!key) return [];
+  const equipped = foreverEquipmentCache.get(key);
+  if (equipped && equipped.expiresAt > Date.now() && Array.isArray(equipped.payload?.sets)) {
+    return equipped.payload.sets;
+  }
+  const cached = foreverSetCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.sets;
+  const token = await getBlizzardAccessToken();
+  const sets = await wowForeverFetchCharacterSets({
+    token,
+    region: wowClassicRegion(),
+    locale: wowClassicLocale(),
+    slug: key,
+  });
+  foreverSetCache.set(key, { expiresAt: Date.now() + FOREVER_EQUIPMENT_CACHE_MS, sets });
+  return sets;
+}
+
+async function attachForeverLevel60Tiers(rows) {
+  const pending = (Array.isArray(rows) ? rows : []).filter((row) => row?.slug && row.stillInGuild);
+  const queue = pending.slice();
+  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length) {
+      const row = queue.shift();
+      try {
+        const sets = await foreverCharacterSets(row.slug);
+        row.tier = wowForeverDungeonTierStatus(row.classId, sets);
+      } catch (error) {
+        console.warn("[forever-tier]", row.slug, error?.message || error);
+        row.tier = null;
+      }
+    }
+  });
+  await Promise.all(workers);
+}
+
 async function getCachedForeverGuildRosterBundle({ forceRefresh = false } = {}) {
   const now = Date.now();
   if (!forceRefresh && cachedForeverGuildRoster && cachedForeverGuildRosterExpiresAt > now) {
@@ -16916,8 +17071,14 @@ app.get("/api/wow-forever/guild-leaderboard", async (req, res) => {
         discordDisplayName: String(live?.discord?.displayName || "").trim(),
         stillInGuild: Boolean(live),
         currentLevel: live?.level ?? null,
+        slug: String(live?.slug || "").trim(),
       };
     });
+    try {
+      await attachForeverLevel60Tiers(level60);
+    } catch (error) {
+      console.warn("[forever-tier] attach failed:", error?.message || error);
+    }
     const linkedCount = members.filter((m) => m.discordLinked).length;
     const profileCount = members.filter((m) => m.discordProfileExists).length;
     const stats = wowForeverBuildGuildLeaderboardStats(members, { linkedCount, profileCount });
@@ -16938,6 +17099,239 @@ app.get("/api/wow-forever/guild-leaderboard", async (req, res) => {
       ok: false,
       error: error?.message || "Failed to load Forever guild leaderboard",
     });
+  }
+});
+
+async function foreverBlizzardCall(run) {
+  try {
+    return await run();
+  } catch (error) {
+    if (Number(error?.status) !== 429) throw error;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return run();
+  }
+}
+
+async function foreverCharacterEquipmentPayload(slug, member) {
+  const key = String(slug || "").trim().toLowerCase();
+  const cached = foreverEquipmentCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.payload;
+  const token = await getBlizzardAccessToken();
+  const gear = await foreverBlizzardCall(() =>
+    wowForeverFetchCharacterEquipment({
+      token,
+      region: wowClassicRegion(),
+      locale: wowClassicLocale(),
+      slug: key,
+      icons: false,
+    })
+  );
+  return {
+    available: Boolean(gear.available),
+    reason: gear.reason || "",
+    slug: key,
+    characterName: member?.characterName || "",
+    level: Number(member?.level) || 0,
+    classId: member?.classId || "",
+    className: member?.className || "",
+    items: (gear.items || []).map(publicForeverEquipmentItem),
+    sets: Array.isArray(gear.sets) ? gear.sets : [],
+  };
+}
+
+async function buildForeverDungeonFinder() {
+  const bundle = await getCachedForeverGuildRosterBundle();
+  const members = (Array.isArray(bundle.members) ? bundle.members : []).filter(
+    (member) => Number(member?.level) >= 60 && String(member?.slug || "").trim()
+  );
+  const queue = members.slice();
+  const characters = [];
+  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length) {
+      const member = queue.shift();
+      const slug = String(member.slug || "").trim().toLowerCase();
+      let items = [];
+      try {
+        const payload = await foreverCharacterEquipmentPayload(slug, member);
+        items = Array.isArray(payload?.items) ? payload.items : [];
+        if (payload?.available && items.length) {
+          try {
+            recordForeverGearSnapshot(slug, items);
+          } catch (error) {
+            console.warn("[dungeon-finder] snapshot failed:", slug, error?.message || error);
+          }
+        }
+      } catch (error) {
+        console.warn("[dungeon-finder] gear failed:", slug, error?.message || error);
+      }
+      if (!items.length) items = readForeverGearSnapshot(slug);
+      let spec = null;
+      let specKey = "";
+      try {
+        const resolved = await foreverBlizzardCall(() => foreverCharacterSpec(slug, member.classId));
+        spec = resolved?.spec || null;
+        specKey = resolved?.key || "";
+      } catch (error) {
+        console.warn("[dungeon-finder] spec failed:", slug, error?.message || error);
+      }
+      let rows = [];
+      if (specKey) {
+        try {
+          rows = await loadForeverBis(specKey);
+        } catch (error) {
+          console.warn("[dungeon-finder] bis failed:", slug, error?.message || error);
+        }
+      }
+      characters.push({
+        slug,
+        name: member.characterName || slug,
+        classId: member.classId || "",
+        className: member.className || "",
+        specId: spec?.specId || "",
+        specName: spec?.name || "",
+        role: roleForForeverSpec(member.classId, spec?.specId || ""),
+        needs: missingForeverBis(items, rows),
+      });
+    }
+  });
+  await Promise.all(workers);
+  return {
+    ok: true,
+    dungeons: suggestDungeonGroups(characters),
+    characters: characters.length,
+    fetchedAt: Date.now(),
+  };
+}
+
+/**
+ * GET /api/wow-forever/dungeon-finder
+ * Level 60 Bulwark parties for dungeons that still drop someone's BiS or Pre-BiS.
+ */
+app.get("/api/wow-forever/dungeon-finder", async (req, res) => {
+  try {
+    const forceRefresh = String(req.query?.refresh || "").trim() === "1";
+    if (!forceRefresh && foreverDungeonFinderCache && foreverDungeonFinderCache.expiresAt > Date.now()) {
+      return res.json({ ...foreverDungeonFinderCache.body, cacheHit: true });
+    }
+    const body = await buildForeverDungeonFinder();
+    foreverDungeonFinderCache = { expiresAt: Date.now() + FOREVER_DUNGEON_FINDER_CACHE_MS, body };
+    return res.json({ ...body, cacheHit: false });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    console.error("Forever dungeon finder failed:", error?.message || error);
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      ok: false,
+      error: error?.message || "Failed to build dungeon groups",
+    });
+  }
+});
+
+/**
+ * GET /api/wow-forever/character/:slug/equipment
+ * Current Bulwark gear. Only slugs on the cached guild roster.
+ */
+app.get("/api/wow-forever/character/:slug/equipment", async (req, res) => {
+  const slug = String(req.params?.slug || "").trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(slug)) {
+    return res.status(400).json({ ok: false, error: "Invalid character" });
+  }
+  try {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const member = (Array.isArray(bundle.members) ? bundle.members : []).find(
+      (row) => String(row?.slug || "").trim().toLowerCase() === slug
+    );
+    if (!member) {
+      return res.status(404).json({ ok: false, error: "Character is not on the guild roster" });
+    }
+    const character = {
+      slug,
+      characterName: member.characterName,
+      level: Number(member.level) || 0,
+      classId: member.classId || "",
+      className: member.className || "",
+    };
+    if (character.level < 10) {
+      return res.json({
+        ok: true,
+        available: false,
+        reason: "level",
+        ...character,
+        items: [],
+        sets: [],
+        recent: [],
+        spec: null,
+      });
+    }
+    const cached = foreverEquipmentCache.get(slug);
+    let payload;
+    let cacheHit = false;
+    if (cached && cached.expiresAt > Date.now()) {
+      payload = cached.payload;
+      cacheHit = true;
+    } else {
+      const token = await getBlizzardAccessToken();
+      const gear = await wowForeverFetchCharacterEquipment({
+        token,
+        region: wowClassicRegion(),
+        locale: wowClassicLocale(),
+        slug,
+      });
+      for (const item of gear.items) rememberForeverItemIconSource(item.itemId, item.iconSourceUrl);
+      payload = {
+        available: Boolean(gear.available),
+        reason: gear.reason || "",
+        ...character,
+        items: gear.items.map(publicForeverEquipmentItem),
+        sets: Array.isArray(gear.sets) ? gear.sets : [],
+      };
+      foreverEquipmentCache.set(slug, { expiresAt: Date.now() + FOREVER_EQUIPMENT_CACHE_MS, payload });
+    }
+    const body = await decorateForeverEquipment(slug, character.classId, payload);
+    return res.json({ ok: true, ...body, cacheHit });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    console.error("Forever character equipment failed:", error?.message || error);
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      ok: false,
+      error: error?.message || "Failed to load character gear",
+    });
+  }
+});
+
+/**
+ * GET /api/wow-forever/item-icon/:itemId
+ * Streams a Blizzard item icon recorded while loading guild equipment.
+ */
+app.get("/api/wow-forever/item-icon/:itemId", async (req, res) => {
+  const itemId = Number(req.params?.itemId);
+  if (!Number.isInteger(itemId) || itemId <= 0) return res.status(400).end();
+  const cached = foreverItemIconCache.get(itemId);
+  if (cached?.bytes && cached.expiresAt > Date.now()) {
+    res.setHeader("Content-Type", cached.contentType || "image/jpeg");
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(cached.bytes);
+  }
+  const sourceUrl = String(cached?.sourceUrl || "").trim();
+  if (!sourceUrl || !foreverIconHostAllowed(sourceUrl)) return res.status(404).end();
+  try {
+    const upstream = await fetch(sourceUrl);
+    if (!upstream.ok) return res.status(404).end();
+    const contentType = String(upstream.headers.get("content-type") || "image/jpeg").split(";")[0].trim();
+    if (!contentType.startsWith("image/")) return res.status(404).end();
+    const bytes = Buffer.from(await upstream.arrayBuffer());
+    if (!bytes.length || bytes.length > 512_000) return res.status(404).end();
+    foreverItemIconCache.set(itemId, {
+      sourceUrl,
+      bytes,
+      contentType,
+      expiresAt: Date.now() + FOREVER_ITEM_ICON_CACHE_MS,
+    });
+    res.setHeader("Content-Type", contentType);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    return res.send(bytes);
+  } catch (error) {
+    console.error("Forever item icon failed:", error?.message || error);
+    return res.status(502).end();
   }
 });
 
@@ -21322,6 +21716,33 @@ function normalizeWowItemIconUrl(iconUrl) {
     return `https://wow.zamimg.com/images/wow/icons/large/${m[1]}.jpg`;
   }
   return s;
+}
+
+async function fetchForeverWowheadItem(itemId) {
+  const id = Number(itemId);
+  const empty = { itemId: id, name: null, icon: null, quality: null, tooltip: [] };
+  if (!Number.isInteger(id) || id <= 0) return empty;
+  const res = await fetch(`https://nether.wowhead.com/tooltip/item/${id}?dataEnv=16`, {
+    headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" },
+    signal: AbortSignal.timeout(12000),
+  });
+  if (res.status === 404) return empty;
+  if (!res.ok) throw new Error(`Forever item tooltip failed (${res.status})`);
+  const data = await res.json().catch(() => null);
+  const iconName = String(data?.icon || "").trim().toLowerCase();
+  const icon = /^[a-z0-9_]+$/.test(iconName)
+    ? `https://wow.zamimg.com/images/wow/icons/medium/${iconName}.jpg`
+    : null;
+  const tooltipHtml = sanitizeWowheadTooltipHtml(data?.tooltip || "");
+  const quality = Number(data?.quality);
+  return {
+    itemId: id,
+    name: String(data?.name || "").trim() || null,
+    icon,
+    quality: Number.isInteger(quality) ? quality : null,
+    tooltipHtml: tooltipHtml || null,
+    tooltipSource: tooltipHtml ? "wowhead" : null,
+  };
 }
 
 async function fetchClassicItemMetadata(itemId) {
@@ -28673,6 +29094,35 @@ app.get("/api/wow-classic/items", async (req, res) => {
     return res.json({ ok: true, items });
   } catch (error) {
     return res.status(500).json({ ok: false, error: error?.message || "Failed to load item metadata" });
+  }
+});
+
+app.get("/api/wow-forever/items", async (req, res) => {
+  try {
+    const ids = [...new Set(
+      String(req.query.ids || "")
+        .split(",")
+        .map((value) => Number(String(value || "").trim()))
+        .filter((value) => Number.isInteger(value) && value > 0)
+    )].slice(0, 80);
+    if (!ids.length) return res.json({ ok: true, items: [] });
+    const items = [];
+    for (let index = 0; index < ids.length; index += 6) {
+      const chunk = ids.slice(index, index + 6);
+      const rows = await Promise.all(
+        chunk.map((itemId) =>
+          getOrRefreshCachedPayload(`forever-item-tip-v1-${itemId}`, {
+            ttlMs: itemMetadataCacheTtlMs(),
+            maxStaleMs: 30 * 24 * 3600_000,
+            loader: () => fetchForeverWowheadItem(itemId),
+          }).catch(() => ({ itemId, name: null, icon: null, quality: null, tooltip: [] }))
+        )
+      );
+      items.push(...rows);
+    }
+    return res.json({ ok: true, items });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error?.message || "Failed to load Forever items" });
   }
 });
 

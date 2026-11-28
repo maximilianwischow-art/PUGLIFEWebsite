@@ -125,6 +125,21 @@
     }
   }
 
+  function gearTriggerAttrs(row, portraitUrl, level) {
+    const slug = String(row?.slug || "").trim().toLowerCase();
+    if (!/^[a-z0-9-]+$/.test(slug)) return "";
+    const portrait = String(portraitUrl || "").trim();
+    return ` data-gear-slug="${escapeHtml(slug)}" data-gear-name="${escapeHtml(row.characterName || "")}" data-gear-level="${escapeHtml(level ?? "")}" data-gear-class="${escapeHtml(row.classId || "")}" data-gear-portrait="${escapeHtml(portrait)}" aria-haspopup="dialog" aria-expanded="false"`;
+  }
+
+  function characterNameMarkup({ name, classTone, href, gearAttrs }) {
+    const cls = `glb-char-name${classTone}${gearAttrs ? " glb-gear-trigger" : ""}`;
+    const label = escapeHtml(name);
+    if (gearAttrs) return `<button type="button" class="${cls}"${gearAttrs}>${label}</button>`;
+    if (href) return `<a class="${cls}" href="${escapeHtml(href)}">${label}</a>`;
+    return `<span class="${cls}">${label}</span>`;
+  }
+
   function level60CharacterCell(row) {
     const classId = String(row.classId || "").trim().toLowerCase();
     const classTone = classId ? ` class-${escapeHtml(classId)}` : "";
@@ -138,9 +153,12 @@
         ? `<a class="glb-char-portrait-link" href="${escapeHtml(href)}" aria-label="Open profile">${portrait}</a>`
         : portrait
       : "";
-    const charName = href
-      ? `<a class="glb-char-name${classTone}" href="${escapeHtml(href)}">${escapeHtml(row.characterName)}</a>`
-      : `<span class="glb-char-name${classTone}">${escapeHtml(row.characterName)}</span>`;
+    const charName = characterNameMarkup({
+      name: row.characterName,
+      classTone,
+      href,
+      gearAttrs: gearTriggerAttrs(row, pictureUrl, row.currentLevel ?? 60),
+    });
     const placeMedal =
       Number(row.place) === 1
         ? `<span class="glb-level60-medal" title="First to 60">1st</span>`
@@ -153,7 +171,19 @@
     </div>`;
   }
 
+  function tierMark(tier) {
+    if (!tier || !tier.name) return `<span class="glb-tier is-unknown">—</span>`;
+    const equipped = Math.max(0, Number(tier.equipped) || 0);
+    const total = Math.max(1, Number(tier.total) || 8);
+    const shown = Math.min(equipped, total);
+    const state = shown >= total ? "is-complete" : shown > 0 ? "is-partial" : "is-empty";
+    const pips = Array.from({ length: total }, (_, index) => `<i${index < shown ? ' class="is-on"' : ""}></i>`).join("");
+    const title = `${tier.name} ${shown}/${total}`;
+    return `<span class="glb-tier ${state}" title="${escapeHtml(title)}"><span class="glb-tier-count">${shown}/${total}</span><span class="glb-tier-pips" aria-hidden="true">${pips}</span></span>`;
+  }
+
   function renderLevel60() {
+    closeGearPanel();
     const rows = Array.isArray(state.level60) ? state.level60 : [];
     if (el.level60Status) {
       el.level60Status.textContent = rows.length
@@ -162,7 +192,7 @@
     }
     if (el.level60Body) {
       if (!rows.length) {
-        el.level60Body.innerHTML = `<tr><td colspan="5" class="glb-empty">No level 60 achievements yet — the race is on.</td></tr>`;
+        el.level60Body.innerHTML = `<tr><td colspan="7" class="glb-empty">No level 60 achievements yet — the race is on.</td></tr>`;
       } else {
         el.level60Body.innerHTML = rows
           .map((row) => {
@@ -178,6 +208,8 @@
                   ${escapeHtml(row.className || "—")}
                 </span>
               </td>
+              <td class="glb-tier-cell">${tierMark(row.tier?.t0)}</td>
+              <td class="glb-tier-cell">${tierMark(row.tier?.t05)}</td>
               <td>
                 <time datetime="${escapeHtml(row.hitAt ? new Date(row.hitAt).toISOString() : "")}">${escapeHtml(formatLevel60When(row.hitAt))}</time>
               </td>
@@ -347,9 +379,12 @@
         ? `<a class="glb-char-portrait-link" href="${escapeHtml(href)}" aria-label="Open profile">${portrait}</a>`
         : portrait
       : "";
-    const charName = href
-      ? `<a class="glb-char-name${classTone}" href="${escapeHtml(href)}">${escapeHtml(member.characterName)}</a>`
-      : `<span class="glb-char-name${classTone}">${escapeHtml(member.characterName)}</span>`;
+    const charName = characterNameMarkup({
+      name: member.characterName,
+      classTone,
+      href,
+      gearAttrs: gearTriggerAttrs(member, pictureUrl, member.level),
+    });
     const roleTag = claimRole
       ? `<span class="glb-char-role glb-char-role--${claimRole}">${claimRole === "main" ? "Main" : "Twink"}</span>`
       : "";
@@ -362,6 +397,7 @@
   }
 
   function renderTable() {
+    closeGearPanel();
     if (!el.body || !el.table) return;
     const rows = filteredMembers();
     el.table.hidden = false;
@@ -447,7 +483,7 @@
       if (el.table) el.table.hidden = true;
       if (el.breakdowns) el.breakdowns.hidden = true;
       if (el.level60Body) {
-        el.level60Body.innerHTML = `<tr><td colspan="5" class="glb-empty">Could not load level 60 race.</td></tr>`;
+        el.level60Body.innerHTML = `<tr><td colspan="7" class="glb-empty">Could not load level 60 race.</td></tr>`;
       }
     } finally {
       state.loading = false;
@@ -455,7 +491,456 @@
     }
   }
 
+  const GEAR_LEFT = ["HEAD", "NECK", "SHOULDER", "BACK", "CHEST", "SHIRT", "TABARD", "WRIST"];
+  const GEAR_RIGHT = ["HANDS", "WAIST", "LEGS", "FEET", "FINGER_1", "FINGER_2", "TRINKET_1", "TRINKET_2"];
+  const GEAR_BOTTOM = ["MAIN_HAND", "OFF_HAND", "RANGED", "AMMO"];
+  const GEAR_SLOT_LABEL = {
+    HEAD: "Head",
+    NECK: "Neck",
+    SHOULDER: "Shoulder",
+    BACK: "Back",
+    CHEST: "Chest",
+    SHIRT: "Shirt",
+    TABARD: "Tabard",
+    WRIST: "Wrist",
+    HANDS: "Hands",
+    WAIST: "Waist",
+    LEGS: "Legs",
+    FEET: "Feet",
+    FINGER_1: "Finger",
+    FINGER_2: "Finger",
+    TRINKET_1: "Trinket",
+    TRINKET_2: "Trinket",
+    MAIN_HAND: "Main Hand",
+    OFF_HAND: "Off Hand",
+    RANGED: "Ranged",
+    AMMO: "Ammo",
+  };
+  const GEAR_QUALITY = {
+    POOR: "q0",
+    COMMON: "q1",
+    UNCOMMON: "q2",
+    RARE: "q3",
+    EPIC: "q4",
+    LEGENDARY: "q5",
+    ARTIFACT: "q6",
+    HEIRLOOM: "q7",
+  };
+
+  const gear = {
+    panel: null,
+    tip: null,
+    openTimer: 0,
+    closeTimer: 0,
+    seq: 0,
+    activeSlug: "",
+    activeTrigger: null,
+    items: new Map(),
+    cache: new Map(),
+  };
+
+  function safeHttpsOrPath(url) {
+    const value = String(url || "").trim();
+    if (value.startsWith("/") && !value.startsWith("//")) return value;
+    try {
+      const parsed = new URL(value);
+      if (parsed.protocol === "https:") return value;
+    } catch {
+      /* ignore */
+    }
+    return "";
+  }
+
+  function zamimgIcon(url) {
+    const value = safeHttpsOrPath(url);
+    if (!value.startsWith("https://")) return "";
+    try {
+      const parsed = new URL(value);
+      if (parsed.hostname === "wow.zamimg.com") return value;
+    } catch {
+      /* ignore */
+    }
+    return "";
+  }
+
+  function gearProxyIcon(url) {
+    const value = String(url || "").trim();
+    return value.startsWith("/api/wow-forever/item-icon/") ? value : "";
+  }
+
+  function ensureGearPanel() {
+    if (gear.panel) return gear.panel;
+    const panel = document.createElement("div");
+    panel.className = "glb-armory";
+    panel.hidden = true;
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "Equipped gear");
+    document.body.appendChild(panel);
+    panel.addEventListener("mouseenter", () => clearTimeout(gear.closeTimer));
+    panel.addEventListener("mouseleave", (event) => {
+      if (event.relatedTarget && gear.activeTrigger?.contains(event.relatedTarget)) return;
+      scheduleGearClose();
+    });
+    panel.addEventListener("focusin", () => clearTimeout(gear.closeTimer));
+    panel.addEventListener("focusout", (event) => {
+      const next = event.relatedTarget;
+      if (next && (panel.contains(next) || gear.activeTrigger?.contains(next))) return;
+      scheduleGearClose();
+    });
+    panel.addEventListener("mouseover", (event) => {
+      const slot = event.target.closest?.(".glb-gear-slot[data-slot]");
+      if (!slot || !panel.contains(slot)) return;
+      if (event.relatedTarget && slot.contains(event.relatedTarget)) return;
+      showGearItemTip(slot);
+    });
+    panel.addEventListener("mouseout", (event) => {
+      const slot = event.target.closest?.(".glb-gear-slot[data-slot]");
+      if (!slot) return;
+      if (event.relatedTarget && slot.contains(event.relatedTarget)) return;
+      hideGearItemTip();
+    });
+    panel.addEventListener("focusin", (event) => {
+      const slot = event.target.closest?.(".glb-gear-slot[data-slot]");
+      if (slot) showGearItemTip(slot);
+    });
+    panel.addEventListener(
+      "error",
+      (event) => {
+        const img = event.target;
+        if (!img || img.tagName !== "IMG") return;
+        const fallback = gearProxyIcon(img.getAttribute("data-icon-fallback"));
+        if (!fallback || img.dataset.iconTried === "1") return;
+        img.dataset.iconTried = "1";
+        img.src = fallback;
+      },
+      true
+    );
+    gear.panel = panel;
+    return panel;
+  }
+
+  function ensureGearTip() {
+    if (gear.tip) return gear.tip;
+    const tip = document.createElement("div");
+    tip.className = "glb-armory-tip";
+    tip.hidden = true;
+    tip.setAttribute("role", "tooltip");
+    tip.addEventListener(
+      "error",
+      (event) => {
+        const img = event.target;
+        if (!img || img.tagName !== "IMG") return;
+        const fallback = gearProxyIcon(img.getAttribute("data-icon-fallback"));
+        if (!fallback || img.dataset.iconTried === "1") return;
+        img.dataset.iconTried = "1";
+        img.src = fallback;
+      },
+      true
+    );
+    document.body.appendChild(tip);
+    gear.tip = tip;
+    return tip;
+  }
+
+  function placeGearFloat(node, anchorRect) {
+    const pad = 12;
+    node.hidden = false;
+    node.style.left = "-9999px";
+    node.style.top = "0px";
+    const rect = node.getBoundingClientRect();
+    const vw = window.innerWidth || document.documentElement.clientWidth || 0;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+    let left = anchorRect.right + 12;
+    let top = anchorRect.top;
+    if (left + rect.width + pad > vw) left = anchorRect.left - rect.width - 12;
+    if (left < pad) left = Math.max(pad, anchorRect.left);
+    if (top + rect.height + pad > vh) top = Math.max(pad, vh - rect.height - pad);
+    if (top < pad) top = pad;
+    node.style.left = `${Math.round(left)}px`;
+    node.style.top = `${Math.round(top)}px`;
+  }
+
+  function gearIconChoice(item) {
+    const proxy = gearProxyIcon(item?.iconProxy);
+    const zam = zamimgIcon(item?.icon);
+    const fileName = zam.match(/\/([a-z0-9_-]+)\.(?:jpg|png)/i)?.[1] || "";
+    if (zam && !/^\d+$/.test(fileName)) return { src: zam, fallback: proxy };
+    return { src: proxy, fallback: "" };
+  }
+
+  function gearSlotMarkup(slot, item, side) {
+    const label = item?.slotName || GEAR_SLOT_LABEL[slot] || slot;
+    const align = side === "right" ? " is-right" : side === "bottom" ? " is-bottom" : "";
+    if (!item) {
+      const emptyName = side === "bottom" ? `No ${label}` : "";
+      return `<span class="glb-gear-slot is-empty${align}" aria-label="${escapeHtml(label)}"><span class="glb-gear-icon"></span>${
+        emptyName ? `<span class="glb-gear-name is-empty">${escapeHtml(emptyName)}</span>` : ""
+      }</span>`;
+    }
+    const quality = GEAR_QUALITY[String(item.quality || "").toUpperCase()] || "q1";
+    const bisClass = item.bis === "bis" ? " is-bis" : item.bis === "prebis" ? " is-prebis" : "";
+    const bisWord = item.bis === "bis" ? "BiS" : item.bis === "prebis" ? "Pre-BiS" : "";
+    const chosen = gearIconChoice(item);
+    const src = chosen.src;
+    const fallback = chosen.fallback;
+    const img = src
+      ? `<img alt="" width="36" height="36" src="${escapeHtml(src)}"${fallback ? ` data-icon-fallback="${escapeHtml(fallback)}"` : ""} />`
+      : "";
+    const name = `${item.name ? `${label}: ${item.name}` : label}${bisWord ? `. ${bisWord}.` : ""}`;
+    const tag = bisWord
+      ? `<span class="glb-gear-bis${item.bis === "prebis" ? " is-prebis" : ""}">${escapeHtml(bisWord)}</span>`
+      : "";
+    return `<button type="button" class="glb-gear-slot ${quality}${bisClass}${align}" data-slot="${escapeHtml(slot)}" aria-label="${escapeHtml(name)}"><span class="glb-gear-icon">${img}</span><span class="glb-gear-copy"><span class="glb-gear-name ${quality}">${escapeHtml(item.name || label)}</span>${tag}</span></button>`;
+  }
+
+  function gearWhen(ms) {
+    const stamp = Number(ms);
+    if (!Number.isFinite(stamp) || stamp <= 0) return "";
+    try {
+      return new Date(stamp).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    } catch {
+      return "";
+    }
+  }
+
+  function gearGainMarkup(gain) {
+    const quality = GEAR_QUALITY[String(gain?.quality || "").toUpperCase()] || "q1";
+    const chosen = gearIconChoice(gain);
+    const src = chosen.src;
+    const fallback = chosen.fallback;
+    const img = src
+      ? `<img alt="" width="28" height="28" src="${escapeHtml(src)}"${fallback ? ` data-icon-fallback="${escapeHtml(fallback)}"` : ""} />`
+      : "";
+    const slot = GEAR_SLOT_LABEL[gain?.slot] || gain?.slot || "";
+    const when = gearWhen(gain?.obtainedAt);
+    const meta = [slot, when].filter(Boolean).join(" · ");
+    return `<li class="glb-armory-gain">${img}<span class="glb-armory-line glb-armory-gain-name ${quality}">${escapeHtml(gain?.name || "Unknown item")}</span>${
+      meta ? `<span class="glb-armory-gain-meta">${escapeHtml(meta)}</span>` : ""
+    }</li>`;
+  }
+
+  function gearColumn(slots, side) {
+    const align = side === "right" ? " is-right" : "";
+    return `<div class="glb-armory-col${align}">${slots.map((slot) => gearSlotMarkup(slot, gear.items.get(slot) || null, side)).join("")}</div>`;
+  }
+
+  function itemTipLine(text, className) {
+    const value = String(text || "").trim();
+    if (!value) return "";
+    return `<div class="glb-armory-line${className ? ` ${className}` : ""}">${escapeHtml(value)}</div>`;
+  }
+
+  function itemTooltipHtml(item, liveSrc) {
+    const quality = GEAR_QUALITY[String(item.quality || "").toUpperCase()] || "q1";
+    const slotLine = [item.inventoryType, item.subclass].filter(Boolean).join(" ");
+    const weapon = item.weapon || null;
+    const weaponMain = [weapon?.damage, weapon?.speed].filter(Boolean).join("  ");
+    const chosen = gearIconChoice(item);
+    const src = liveSrc || chosen.src;
+    const fallback = src && chosen.src && src !== chosen.src ? chosen.src : chosen.fallback;
+    const iconHtml = src
+      ? `<img class="glb-armory-tip-icon" alt="" width="36" height="36" src="${escapeHtml(src)}"${fallback ? ` data-icon-fallback="${escapeHtml(fallback)}"` : ""} />`
+      : "";
+    const bisLine = item.bis === "bis"
+      ? itemTipLine("BiS", "is-bis")
+      : item.bis === "prebis"
+        ? itemTipLine("Pre-BiS", "is-prebis")
+        : "";
+    return `<div class="glb-armory-tip-head">${iconHtml}<div class="glb-armory-line ${quality} glb-armory-tip-name">${escapeHtml(item.name || "Unknown item")}</div></div>
+      ${bisLine}
+      ${itemTipLine(slotLine, "is-muted")}
+      ${itemTipLine(item.armor)}
+      ${itemTipLine(weaponMain)}
+      ${itemTipLine(weapon?.dps, "is-muted")}
+      ${(item.stats || []).map((line) => itemTipLine(line)).join("")}
+      ${(item.enchants || []).map((line) => itemTipLine(line, "is-enchant")).join("")}
+      ${(item.spells || []).map((line) => itemTipLine(line, "is-enchant")).join("")}
+      ${itemTipLine(item.set, "is-set")}
+      ${itemTipLine(item.requiredLevel, "is-muted")}
+      ${itemTipLine(item.durability, "is-muted")}`;
+  }
+
+  function showGearItemTip(slotEl) {
+    const item = gear.items.get(slotEl.getAttribute("data-slot") || "");
+    if (!item) {
+      hideGearItemTip();
+      return;
+    }
+    const tip = ensureGearTip();
+    const slotImg = slotEl.querySelector("img");
+    const liveSrc = slotImg && slotImg.naturalWidth > 0 ? slotImg.currentSrc || slotImg.src : "";
+    tip.innerHTML = itemTooltipHtml(item, liveSrc);
+    placeGearFloat(tip, slotEl.getBoundingClientRect());
+  }
+
+  function hideGearItemTip() {
+    if (gear.tip) gear.tip.hidden = true;
+  }
+
+  function renderGearPanel(trigger, mode) {
+    const panel = ensureGearPanel();
+    const name = trigger.getAttribute("data-gear-name") || "Character";
+    const level = trigger.getAttribute("data-gear-level") || "";
+    const classId = String(trigger.getAttribute("data-gear-class") || "").trim().toLowerCase();
+    const portrait = safeHttpsOrPath(trigger.getAttribute("data-gear-portrait"));
+    const classTone = classId ? ` class-${escapeHtml(classId)}` : "";
+    const portraitHtml = portrait
+      ? `<img class="glb-armory-portrait" src="${escapeHtml(portrait)}" alt="" width="72" height="72" />`
+      : "";
+    const specName = String(mode.payload?.spec?.name || "").trim();
+    let mid = `${portraitHtml}<div class="glb-armory-name${classTone}">${escapeHtml(name)}</div>${
+      level ? `<div class="glb-armory-level">Level ${escapeHtml(level)}</div>` : ""
+    }${specName ? `<div class="glb-armory-spec">${escapeHtml(specName)}</div>` : ""}`;
+    if (mode.status === "loading") {
+      mid += `<p class="glb-armory-note">Loading gear…</p>`;
+      gear.items = new Map();
+    } else if (mode.status === "error") {
+      mid += `<p class="glb-armory-note">Couldn't load gear.</p>`;
+      gear.items = new Map();
+    } else if (!mode.payload?.available) {
+      const reason = mode.payload?.reason === "level"
+        ? "Gear isn't available until level 10."
+        : "Gear isn't available for this character.";
+      mid += `<p class="glb-armory-note">${escapeHtml(reason)}</p>`;
+      gear.items = new Map();
+    } else {
+      gear.items = new Map((mode.payload.items || []).map((item) => [item.slot, item]));
+      const sets = Array.isArray(mode.payload.sets) ? mode.payload.sets.filter(Boolean).slice(0, 3) : [];
+      if (sets.length) {
+        mid += `<ul class="glb-armory-sets">${sets.map((set) => `<li>${escapeHtml(set)}</li>`).join("")}</ul>`;
+      }
+    }
+    const showDoll = mode.status === "ready" && mode.payload?.available;
+    const recent = showDoll && Array.isArray(mode.payload?.recent) ? mode.payload.recent.slice(0, 5) : [];
+    const gains = showDoll
+      ? `<div class="glb-armory-gains"><div class="glb-armory-gains-title">Latest gear</div>${
+          recent.length
+            ? `<ul class="glb-armory-gains-list">${recent.map(gearGainMarkup).join("")}</ul>`
+            : `<p class="glb-armory-note">No new pieces since tracking started.</p>`
+        }</div>`
+      : "";
+    const bottomSlots = GEAR_BOTTOM.filter((slot) => slot !== "AMMO" || gear.items.has(slot));
+    panel.innerHTML = `<div class="glb-armory-grid">
+      ${showDoll ? gearColumn(GEAR_LEFT, "left") : ""}
+      <div class="glb-armory-mid">${mid}</div>
+      ${showDoll ? gearColumn(GEAR_RIGHT, "right") : ""}
+      ${showDoll ? `<div class="glb-armory-bottom">${bottomSlots.map((slot) => gearSlotMarkup(slot, gear.items.get(slot) || null, "bottom")).join("")}</div>` : ""}
+    </div>${gains}`;
+    hideGearItemTip();
+  }
+
+  function closeGearPanel() {
+    clearTimeout(gear.openTimer);
+    clearTimeout(gear.closeTimer);
+    gear.seq += 1;
+    gear.activeSlug = "";
+    if (gear.activeTrigger) gear.activeTrigger.setAttribute("aria-expanded", "false");
+    gear.activeTrigger = null;
+    gear.items = new Map();
+    hideGearItemTip();
+    if (gear.panel) gear.panel.hidden = true;
+  }
+
+  function scheduleGearClose() {
+    clearTimeout(gear.openTimer);
+    clearTimeout(gear.closeTimer);
+    gear.closeTimer = setTimeout(closeGearPanel, 140);
+  }
+
+  async function loadGear(slug) {
+    if (gear.cache.has(slug)) return gear.cache.get(slug);
+    const payload = await api(`/api/wow-forever/character/${encodeURIComponent(slug)}/equipment`);
+    gear.cache.set(slug, payload);
+    return payload;
+  }
+
+  async function openGear(trigger) {
+    const slug = String(trigger.getAttribute("data-gear-slug") || "").trim().toLowerCase();
+    if (!slug) return;
+    clearTimeout(gear.closeTimer);
+    if (gear.activeTrigger && gear.activeTrigger !== trigger) {
+      gear.activeTrigger.setAttribute("aria-expanded", "false");
+    }
+    gear.activeTrigger = trigger;
+    gear.activeSlug = slug;
+    trigger.setAttribute("aria-expanded", "true");
+    const seq = ++gear.seq;
+    renderGearPanel(trigger, { status: "loading" });
+    placeGearFloat(ensureGearPanel(), trigger.getBoundingClientRect());
+    try {
+      const payload = await loadGear(slug);
+      if (seq !== gear.seq || gear.activeSlug !== slug) return;
+      renderGearPanel(trigger, { status: "ready", payload });
+      placeGearFloat(ensureGearPanel(), trigger.getBoundingClientRect());
+    } catch {
+      if (seq !== gear.seq || gear.activeSlug !== slug) return;
+      renderGearPanel(trigger, { status: "error" });
+      placeGearFloat(ensureGearPanel(), trigger.getBoundingClientRect());
+    }
+  }
+
+  function scheduleGearOpen(trigger) {
+    const slug = String(trigger.getAttribute("data-gear-slug") || "").trim().toLowerCase();
+    if (!slug) return;
+    if (gear.activeSlug === slug && gear.panel && !gear.panel.hidden) {
+      clearTimeout(gear.closeTimer);
+      gear.activeTrigger = trigger;
+      return;
+    }
+    clearTimeout(gear.openTimer);
+    gear.openTimer = setTimeout(() => openGear(trigger), 180);
+  }
+
+  function gearTriggerFrom(event) {
+    const trigger = event.target?.closest?.(".glb-gear-trigger");
+    if (!trigger || !trigger.getAttribute("data-gear-slug")) return null;
+    return trigger;
+  }
+
   function wire() {
+    document.addEventListener("mouseover", (event) => {
+      const trigger = gearTriggerFrom(event);
+      if (!trigger) return;
+      if (event.relatedTarget && trigger.contains(event.relatedTarget)) return;
+      scheduleGearOpen(trigger);
+    });
+    document.addEventListener("mouseout", (event) => {
+      const trigger = gearTriggerFrom(event);
+      if (!trigger) return;
+      if (event.relatedTarget && (trigger.contains(event.relatedTarget) || gear.panel?.contains(event.relatedTarget))) return;
+      scheduleGearClose();
+    });
+    document.addEventListener("focusin", (event) => {
+      const trigger = gearTriggerFrom(event);
+      if (!trigger) return;
+      clearTimeout(gear.openTimer);
+      openGear(trigger);
+    });
+    document.addEventListener("focusout", (event) => {
+      const trigger = gearTriggerFrom(event);
+      if (!trigger) return;
+      const next = event.relatedTarget;
+      if (next && (trigger.contains(next) || gear.panel?.contains(next))) return;
+      scheduleGearClose();
+    });
+    document.addEventListener("click", (event) => {
+      const trigger = gearTriggerFrom(event);
+      if (!trigger) return;
+      event.preventDefault();
+      clearTimeout(gear.openTimer);
+      clearTimeout(gear.closeTimer);
+      openGear(trigger);
+    });
+    document.addEventListener("pointerdown", (event) => {
+      if (!gear.panel || gear.panel.hidden) return;
+      const target = event.target;
+      if (gear.panel.contains(target) || gear.tip?.contains(target)) return;
+      if (target?.closest?.(".glb-gear-trigger")) return;
+      closeGearPanel();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeGearPanel();
+    });
     el.search?.addEventListener("input", () => {
       state.search = el.search.value || "";
       renderTable();
