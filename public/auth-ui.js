@@ -93,16 +93,7 @@ async function mountAuthHeaderWidget() {
       currentPath === "/guild-leaderboard" ||
       currentPath === "/guild-leaderboard/" ||
       currentPath === "/guild-leaderboard.html" ||
-      currentPath === "/wow-forever/guild" ||
-      currentPath === "/profession-leaderboard" ||
-      currentPath === "/profession-leaderboard/" ||
-      currentPath === "/profession-leaderboard.html";
-    const onMarket =
-      currentPath === "/market" ||
-      currentPath === "/market/" ||
-      currentPath === "/craft-market" ||
-      currentPath === "/craft-market/" ||
-      currentPath === "/craft-market.html";
+      currentPath === "/wow-forever/guild";
     const onAchievements =
       currentPath === "/achievements" ||
       currentPath === "/achievements/" ||
@@ -113,9 +104,8 @@ async function mountAuthHeaderWidget() {
 
     upsert("/", "Home", "Alliance welcome home", onHome);
     upsert("/guild-leaderboard", "Guild LB", "Forever guild leveling leaderboard · Bulwark", onGuild);
-    upsert("/market", "Market", "Forever craft Market Hall", onMarket);
-    upsert("/achievements", "Achievements", "TBC Classic achievements archive", onAchievements);
-    upsert("/profile.html", "Profile", "Forever Main & Twinks, TBC characters, achievements", onProfile);
+    upsert("/achievements", "Achievements", "WoW Forever guild achievements · Bulwark", onAchievements);
+    upsert("/profile.html", "Profile", "Discord profile, Forever characters, achievements", onProfile);
   }
 
   function ensureProfileNavLink() {

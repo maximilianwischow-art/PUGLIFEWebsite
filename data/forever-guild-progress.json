@@ -1,0 +1,15 @@
+{
+  "campaignId": "bulwark-campaign-v2",
+  "tiers": {
+    "foundation": 1796769510847
+  },
+  "challenges": {
+    "linked-15": 1796769510847,
+    "level60-20": 1796769510847,
+    "dualprof-12": 1796769510847,
+    "profcaps-20": 1796769510847,
+    "classes60-all": 1796769510847,
+    "secondarycaps-20": 1796769510847,
+    "dungeon-farmers-15": 1796769510847
+  }
+}

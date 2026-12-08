@@ -289,7 +289,7 @@ const ADMIN_GROUPS = [
   {
     id: "people",
     label: "People",
-    tools: ["identity", "hof-notes", "raider-blacklist", "badge-tooltips", "character-kpis"],
+    tools: ["identity", "forever-links", "hof-notes", "raider-blacklist", "badge-tooltips", "character-kpis"],
   },
   { id: "roster", label: "Roster & Loot", tools: ["wcl-events", "gargul-import", "loot-corrections"] },
   { id: "content", label: "Content", tools: ["p2-materials", "p2-demand", "p3-demand", "join-needs"] },
@@ -374,6 +374,9 @@ function showAdminPanel(panelId, opts = {}) {
   closeAdminSidebarDrawer();
   if (panelId === "sync-center") showSyncCenterSubTab(opts.subTab || SYNC_CENTER_DEFAULT_TAB, { replaceHash });
   if (panelId === "discord-role-sync" && !discordRoleSyncState) loadDiscordRoleSyncPreview().catch(() => {});
+  if (panelId === "forever-links" && typeof window.plbLoadForeverLinksPanel === "function") {
+    window.plbLoadForeverLinksPanel().catch(() => {});
+  }
   if (panelId === "wcl-events") {
     loadEventManagementRaids({ refresh: "recent" }).catch((error) => {
       status(error?.message || "Failed to refresh recent WCL events.");

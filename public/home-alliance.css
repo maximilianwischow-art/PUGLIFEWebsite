@@ -167,6 +167,435 @@ body.ha-home .app-wrap {
   margin-top: auto;
 }
 
+/* Guild progress band */
+
+.ha-progress {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, #071525 0%, #0b1a2e 55%, #071525 100%);
+  border-top: 1px solid var(--gold-border-strong, rgba(200, 149, 62, 0.62));
+  border-bottom: 1px solid var(--gold-border, rgba(232, 198, 117, 0.34));
+  color: var(--text-primary, #f3eee4);
+  font-family: var(--font-ui, "Nunito", sans-serif);
+}
+
+.ha-progress[hidden] {
+  display: none;
+}
+
+.ha-progress-inner {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2.25rem 1.25rem 2.5rem;
+  display: grid;
+  gap: 2rem;
+}
+
+.ha-progress-grid,
+.ha-progress-foot {
+  display: grid;
+  gap: 2rem;
+}
+
+.ha-progress-kicker {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-ui, "Nunito", sans-serif);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(232, 198, 117, 0.8);
+}
+
+.ha-tier-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+/* Crest art ships on pure black; lighten blends it into the navy band.
+   No filter/opacity on the wrapper — either would isolate the blend. */
+.ha-tier-crest {
+  position: relative;
+  display: block;
+  width: 96px;
+  height: 96px;
+  margin-bottom: 0.6rem;
+  flex: none;
+}
+
+.ha-tier-crest[hidden] {
+  display: none;
+}
+
+.ha-tier-crest img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: lighten;
+}
+
+.ha-tier-crest img[hidden] {
+  display: none;
+}
+
+.ha-tier-crest.is-missing::before {
+  content: "";
+  position: absolute;
+  inset: 22%;
+  border: 1px solid rgba(200, 149, 62, 0.4);
+  transform: rotate(45deg);
+}
+
+.ha-tier-crest-numeral {
+  position: absolute;
+  left: 50%;
+  bottom: -0.55rem;
+  transform: translateX(-50%);
+  min-width: 2.4rem;
+  padding: 0.12rem 0.6rem 0.08rem;
+  border: 1px solid #05080d;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--gold-highlight, #f4dea1) 0%, var(--gold-light, #e8c675) 45%, var(--gold, #c8953e) 100%);
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 248, 231, 0.65);
+  font-family: var(--font-display, "Cinzel", serif);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: #0b1728;
+}
+
+.ha-tier-crest-numeral:empty {
+  display: none;
+}
+
+.ha-tier-crest.is-locked img {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.ha-tier-crest.is-locked .ha-tier-crest-numeral {
+  background: linear-gradient(180deg, #b9c2cf 0%, #8a96a6 100%);
+  color: #1a2433;
+}
+
+.ha-tier-title {
+  margin: 0;
+  font-family: var(--font-display, "Cinzel", serif);
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--gold-highlight, #f4dea1);
+}
+
+.ha-tier-motto {
+  margin: 0.3rem 0 0;
+  font-style: italic;
+  color: var(--text-secondary, #aeb9c5);
+}
+
+.ha-tier-motto:empty {
+  display: none;
+}
+
+.ha-tier-meter {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  max-width: 22rem;
+  margin: 1.25rem 0 0.75rem;
+}
+
+.ha-tier-meter span {
+  height: 8px;
+  border: 1px solid rgba(200, 149, 62, 0.45);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ha-tier-meter span.is-on {
+  background: linear-gradient(180deg, var(--gold-highlight, #f4dea1), var(--gold, #c8953e));
+  border-color: var(--gold-light, #e8c675);
+}
+
+.ha-tier-next {
+  margin: 0 0 1.25rem;
+  color: var(--text-secondary, #aeb9c5);
+}
+
+.ha-tier-next strong {
+  color: var(--gold-light, #e8c675);
+}
+
+.ha-tier-done {
+  font-family: var(--font-display, "Cinzel", serif);
+}
+
+.ha-challenge-list,
+.ha-achievers,
+.ha-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ha-challenge {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid rgba(232, 198, 117, 0.14);
+}
+
+.ha-challenge > .plb-wow-icon {
+  margin-top: 0.05rem;
+}
+
+.ha-challenge-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ha-challenge:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.ha-challenge-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.ha-challenge-label {
+  font-weight: 700;
+}
+
+.ha-challenge-num {
+  font-family: var(--font-display, "Cinzel", serif);
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-light, #e8c675);
+  white-space: nowrap;
+}
+
+.ha-challenge-action {
+  margin: 0.2rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--gold-soft, #e8c675);
+}
+
+.ha-challenge-desc {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted, #6f7e8d);
+}
+
+.ha-bar {
+  height: 3px;
+  margin-top: 0.5rem;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.ha-bar-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold, #c8953e), var(--gold-highlight, #f4dea1));
+  transition: width 0.9s ease-out;
+}
+
+.ha-challenge.is-done .ha-challenge-label,
+.ha-challenge.is-done .ha-challenge-num {
+  color: var(--text-muted, #6f7e8d);
+}
+
+.ha-challenge.is-done .ha-bar-fill {
+  background: rgba(200, 149, 62, 0.45);
+}
+
+.ha-check {
+  margin-right: 0.4rem;
+  color: var(--success, #4fa66a);
+}
+
+.ha-skeleton,
+.ha-challenge-empty,
+.ha-empty {
+  color: var(--text-muted, #6f7e8d);
+  font-size: 0.9rem;
+}
+
+.ha-progress[data-state="loading"] .ha-skeleton,
+.ha-progress[data-state="loading"] .ha-tier-title {
+  animation: ha-pulse 1.4s ease-in-out infinite;
+}
+
+.ha-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem 3rem;
+  margin: 0;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--gold-border, rgba(232, 198, 117, 0.34));
+  border-bottom: 1px solid var(--gold-border, rgba(232, 198, 117, 0.34));
+}
+
+.ha-stats:empty {
+  display: none;
+}
+
+.ha-stat {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.ha-stat dt {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-secondary, #aeb9c5);
+}
+
+.ha-stat dd {
+  margin: 0;
+  font-family: var(--font-display, "Cinzel", serif);
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--gold-highlight, #f4dea1);
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-achievers {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.ha-achiever {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ha-achiever:hover .ha-achiever-name,
+.ha-achiever:focus-visible .ha-achiever-name {
+  color: var(--gold-highlight, #f4dea1);
+  text-decoration: underline;
+}
+
+.ha-avatar {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 149, 62, 0.55);
+  object-fit: cover;
+}
+
+.ha-avatar--initial {
+  display: inline-grid;
+  place-items: center;
+  background: var(--stormwind-blue, #0e3159);
+  font-family: var(--font-display, "Cinzel", serif);
+  font-weight: 700;
+  color: var(--gold-light, #e8c675);
+}
+
+.ha-achiever-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+  min-width: 0;
+}
+
+.ha-achiever-cat {
+  flex-basis: 100%;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--gold-soft, #e8c675);
+}
+
+.ha-achiever-name {
+  font-weight: 800;
+}
+
+.ha-achiever-char {
+  font-size: 0.85rem;
+  color: var(--text-secondary, #aeb9c5);
+}
+
+.ha-achiever-meta {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: var(--text-muted, #6f7e8d);
+}
+
+.ha-feed-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.ha-feed-icon {
+  width: 1rem;
+  flex: none;
+  text-align: center;
+  color: var(--gold-light, #e8c675);
+}
+
+.ha-feed-item--level60 .ha-feed-icon {
+  color: var(--arcane, #62b9ed);
+}
+
+.ha-feed-item--challenge .ha-feed-icon {
+  color: var(--success, #4fa66a);
+}
+
+.ha-feed-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.ha-feed-type {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary, #aeb9c5);
+}
+
+.ha-feed-char {
+  color: var(--text-secondary, #aeb9c5);
+}
+
+.ha-feed-time {
+  flex: none;
+  font-size: 0.78rem;
+  color: var(--text-muted, #6f7e8d);
+  white-space: nowrap;
+}
+
+@keyframes ha-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @keyframes ha-rise {
   from {
     opacity: 0;
@@ -181,8 +610,14 @@ body.ha-home .app-wrap {
 @media (prefers-reduced-motion: reduce) {
   .ha-hero-copy,
   .ha-lede,
-  .ha-actions {
+  .ha-actions,
+  .ha-progress[data-state="loading"] .ha-skeleton,
+  .ha-progress[data-state="loading"] .ha-tier-title {
     animation: none;
+  }
+
+  .ha-bar-fill {
+    transition: none;
   }
 }
 
@@ -193,5 +628,33 @@ body.ha-home .app-wrap {
 
   .ha-hero-copy {
     padding: 3.5rem 1.75rem 4rem;
+  }
+
+  .ha-progress-inner {
+    padding: 3rem 1.75rem 3.25rem;
+  }
+
+  .ha-tier-crest {
+    width: 120px;
+    height: 120px;
+  }
+
+  .ha-tier-crest-numeral {
+    font-size: 0.9rem;
+  }
+
+  .ha-progress-grid {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 2rem;
+  }
+
+  .ha-challenges {
+    padding-left: 2rem;
+    border-left: 1px solid rgba(232, 198, 117, 0.18);
+  }
+
+  .ha-progress-foot {
+    grid-template-columns: 1fr 1fr;
+    gap: 3.5rem;
   }
 }

@@ -31,6 +31,229 @@
         border: 1px solid rgba(167, 139, 250, 0.45);
         background: rgba(167, 139, 250, 0.12);
       }
+      .forever-links-stats {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+        gap: 8px;
+        margin: 0 0 14px;
+      }
+      .forever-links-stat {
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 10px;
+        background: rgba(2, 8, 18, 0.35);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .forever-links-stat-value {
+        font-family: Bebas Neue, Bebas, Impact, sans-serif;
+        font-size: 1.55rem;
+        letter-spacing: 0.04em;
+        color: #e8c675;
+        line-height: 1;
+      }
+      .forever-links-stat-label {
+        font-size: 0.78rem;
+        color: rgba(174, 185, 197, 0.95);
+      }
+      .forever-links-stat--draft .forever-links-stat-value {
+        color: #86efac;
+      }
+      .forever-links-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+      .forever-links-toolbar input[type="search"],
+      .forever-links-toolbar select {
+        border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        background: rgba(2, 8, 18, 0.55);
+        color: inherit;
+        padding: 8px 10px;
+        min-width: 0;
+      }
+      .forever-links-toolbar input[type="search"] {
+        flex: 1 1 180px;
+      }
+      .forever-links-toolbar .forever-links-search-wide {
+        flex: 1.4 1 240px;
+      }
+      .forever-links-workbench {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      @media (min-width: 1100px) {
+        .forever-links-workbench {
+          grid-template-columns: minmax(0, 1.7fr) minmax(280px, 0.9fr);
+          align-items: start;
+        }
+      }
+      .forever-links-table-wrap {
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 10px;
+        background: rgba(2, 8, 18, 0.35);
+        overflow: auto;
+        max-height: min(68vh, 720px);
+      }
+      .forever-links-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      .forever-links-table th,
+      .forever-links-table td {
+        padding: 9px 12px;
+        text-align: left;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+        vertical-align: middle;
+      }
+      .forever-links-table th {
+        position: sticky;
+        top: 0;
+        background: rgba(8, 16, 28, 0.96);
+        z-index: 1;
+        font-size: 0.75rem;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: rgba(174, 185, 197, 0.95);
+      }
+      .forever-links-table tr {
+        cursor: pointer;
+      }
+      .forever-links-table tbody tr:hover {
+        background: rgba(232, 198, 117, 0.06);
+      }
+      .forever-links-table tr.is-selected {
+        background: rgba(232, 198, 117, 0.12);
+      }
+      .forever-links-table tr.is-staged {
+        box-shadow: inset 3px 0 0 #86efac;
+      }
+      .forever-links-char-name {
+        font-weight: 700;
+      }
+      .forever-links-char-key {
+        font-size: 0.75rem;
+        color: rgba(148, 163, 184, 0.85);
+      }
+      .forever-links-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .forever-links-pill--needs {
+        color: #fde68a;
+        border: 1px solid rgba(251, 191, 36, 0.4);
+        background: rgba(251, 191, 36, 0.1);
+      }
+      .forever-links-pill--staged {
+        color: #86efac;
+        border: 1px solid rgba(134, 239, 172, 0.4);
+        background: rgba(134, 239, 172, 0.1);
+      }
+      .forever-links-pill--linked {
+        color: #93c5fd;
+        border: 1px solid rgba(147, 197, 253, 0.4);
+        background: rgba(147, 197, 253, 0.1);
+      }
+      .forever-links-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        min-width: 0;
+      }
+      .forever-links-side-block {
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        border-radius: 10px;
+        background: rgba(2, 8, 18, 0.35);
+        padding: 12px;
+      }
+      .forever-links-side-block h4 {
+        margin: 0 0 8px;
+        font-size: 0.95rem;
+      }
+      .forever-links-selected {
+        min-height: 52px;
+      }
+      .forever-links-profile-results,
+      .forever-links-review-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        max-height: 240px;
+        overflow: auto;
+      }
+      .forever-links-profile-results li,
+      .forever-links-review-list li {
+        border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+      }
+      .forever-links-profile-results li:last-child,
+      .forever-links-review-list li:last-child {
+        border-bottom: 0;
+      }
+      .forever-links-item {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        width: 100%;
+        text-align: left;
+        padding: 9px 4px;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+      }
+      .forever-links-item:hover {
+        background: rgba(232, 198, 117, 0.08);
+      }
+      .forever-links-item-title {
+        font-weight: 700;
+      }
+      .forever-links-item-meta {
+        font-size: 0.78rem;
+        color: rgba(174, 185, 197, 0.95);
+      }
+      .forever-links-review-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 8px;
+        align-items: start;
+        padding: 8px 2px;
+      }
+      .forever-links-review-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .forever-links-check-all {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.82rem;
+        color: rgba(174, 185, 197, 0.95);
+      }
+      .forever-links-empty {
+        padding: 18px 12px;
+        color: rgba(174, 185, 197, 0.95);
+      }
+      #foreverLinksStatus.is-error {
+        color: #fca5a5;
+      }
+      #foreverLinksStatus.is-ok {
+        color: #86efac;
+      }
     </style>
   </head>
   <body class="framework-bg-soft">
@@ -69,6 +292,7 @@
               <div class="admin-sidebar-group" data-admin-group="people">
                 <div class="admin-sidebar-group-label">People</div>
                 <button type="button" class="admin-sidebar-tool" data-admin-nav="identity">Identity Management</button>
+                <button type="button" class="admin-sidebar-tool" data-admin-nav="forever-links">Forever Links</button>
                 <button type="button" class="admin-sidebar-tool" data-admin-nav="hof-notes">Hall of Fame Quotes</button>
                 <button type="button" class="admin-sidebar-tool" data-admin-nav="raider-blacklist">Raider Blacklist</button>
                 <button type="button" class="admin-sidebar-tool" data-admin-nav="badge-tooltips">Badge Management</button>
@@ -106,6 +330,111 @@
           </aside>
 
           <div class="admin-content">
+            <section class="card admin-panel" data-admin-panel="forever-links" id="admin-panel-forever-links">
+              <h3 class="section-title">Forever Links</h3>
+              <p class="subtle">
+                Overview of Bulwark roster by character name. Stage Discord claims, check them in review, then commit in batch.
+              </p>
+              <div class="admin-actions admin-actions--tight" style="margin:8px 0 12px">
+                <button type="button" class="event-signup-btn" id="foreverLinksRefreshBtn">Refresh</button>
+                <span id="foreverLinksStatus" class="subtle" role="status"></span>
+              </div>
+
+              <div class="forever-links-stats" id="foreverLinksStats" aria-live="polite">
+                <div class="forever-links-stat">
+                  <span class="forever-links-stat-value" id="foreverLinksStatUnlinked">—</span>
+                  <span class="forever-links-stat-label">Unlinked chars</span>
+                </div>
+                <div class="forever-links-stat">
+                  <span class="forever-links-stat-value" id="foreverLinksStatDiscords">—</span>
+                  <span class="forever-links-stat-label">Unlinked Discord</span>
+                </div>
+                <div class="forever-links-stat">
+                  <span class="forever-links-stat-value" id="foreverLinksStatActive">—</span>
+                  <span class="forever-links-stat-label">Active 30d</span>
+                </div>
+                <div class="forever-links-stat">
+                  <span class="forever-links-stat-value" id="foreverLinksStatLinked">—</span>
+                  <span class="forever-links-stat-label">Linked pairs</span>
+                </div>
+                <div class="forever-links-stat forever-links-stat--draft">
+                  <span class="forever-links-stat-value" id="foreverLinksStatDraft">0</span>
+                  <span class="forever-links-stat-label">Staged</span>
+                </div>
+              </div>
+
+              <div class="forever-links-toolbar">
+                <input id="foreverLinksCharFilter" type="search" placeholder="Filter characters…" autocomplete="off" />
+                <input
+                  id="foreverLinksProfileSearch"
+                  class="forever-links-search-wide"
+                  type="search"
+                  placeholder="Search Discord / profile names…"
+                  autocomplete="off"
+                />
+                <select id="foreverLinksView" aria-label="Row filter">
+                  <option value="needs">Needs link</option>
+                  <option value="staged">Staged only</option>
+                  <option value="linked">Already linked</option>
+                  <option value="all">All characters</option>
+                </select>
+                <select id="foreverLinksDefaultRole" aria-label="Default role for new drafts">
+                  <option value="twink">Default: twink</option>
+                  <option value="main">Default: main</option>
+                </select>
+              </div>
+
+              <div class="forever-links-workbench">
+                <div class="forever-links-table-wrap">
+                  <table class="forever-links-table" id="foreverLinksTable">
+                    <thead>
+                      <tr>
+                        <th scope="col">Character</th>
+                        <th scope="col">Class</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Discord / draft</th>
+                        <th scope="col">Role</th>
+                        <th scope="col">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="foreverLinksTbody"></tbody>
+                  </table>
+                  <p class="forever-links-empty" id="foreverLinksEmpty" hidden>No characters match this filter.</p>
+                </div>
+
+                <aside class="forever-links-sidebar" aria-label="Profile search and staging">
+                  <div class="forever-links-side-block">
+                    <h4>Selected character</h4>
+                    <div id="foreverLinksSelected" class="forever-links-selected">
+                      <span class="subtle">Click a character row to focus it</span>
+                    </div>
+                  </div>
+                  <div class="forever-links-side-block">
+                    <h4>Profile matches</h4>
+                    <ul id="foreverLinksProfileResults" class="forever-links-profile-results" aria-label="Discord profile matches"></ul>
+                  </div>
+                  <div class="forever-links-side-block">
+                    <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px">
+                      <h4 style="margin:0">Review staged</h4>
+                      <label class="forever-links-check-all">
+                        <input type="checkbox" id="foreverLinksCheckAll" />
+                        Check all
+                      </label>
+                    </div>
+                    <ul id="foreverLinksReviewList" class="forever-links-review-list" aria-label="Staged claims"></ul>
+                    <div class="forever-links-review-actions">
+                      <button type="button" class="event-signup-btn event-signup-btn--softres" id="foreverLinksClearDraft" disabled>
+                        Clear draft
+                      </button>
+                      <button type="button" class="event-signup-btn" id="foreverLinksCommit" disabled>
+                        Commit checked
+                      </button>
+                    </div>
+                  </div>
+                </aside>
+              </div>
+            </section>
+
             <section class="card admin-panel is-admin-panel-active" data-admin-panel="identity" id="admin-panel-identity">
               <h3 class="section-title">Identity Management</h3>
               <p class="subtle">
@@ -796,7 +1125,8 @@
     <script defer src="/wow-spell-tooltip.js?v=20260518wcl-debuff-tooltip-v2"></script>
     <script defer src="/wow-item-tooltip.js?v=20260502a"></script>
     <script defer src="/events-roster-ui.js?v=20260920plb-bt-first-illidan-kill-v1"></script>
-    <script defer src="/admin.js?v=20260831plb-p3-hod-demand-v1"></script>
+    <script defer src="/admin.js?v=20261208plb-forever-links-v2"></script>
+    <script defer src="/admin-forever-links.js?v=20261208plb-forever-links-v2"></script>
     <script defer src="/auth-ui.js?v=20260928plb-chapter-one-recap-v1"></script>
     <script defer src="/cookie-notice.js?v=20260507mobile1"></script>
   </body>

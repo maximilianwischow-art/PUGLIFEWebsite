@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="PUG LIFE BALANCE — Alliance guild &lt;Bulwark&gt; on World of Warcraft Forever EU Normal. Leveling leaderboard and TBC achievements archive."
+      content="PUG LIFE BALANCE — Alliance guild &lt;Bulwark&gt; on World of Warcraft Forever EU Normal. Guild leveling leaderboard and Forever guild achievements."
     />
     <title>PUG LIFE BALANCE · Bulwark · Forever EU</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -23,8 +23,8 @@
       fetchpriority="high"
     />
     <link rel="stylesheet" href="/styles.min.css?v=20261116plb-alliance-home-v1" />
-    <link rel="stylesheet" href="/wow-forever-squad.css?v=20261116plb-alliance-home-v1" />
-    <link rel="stylesheet" href="/home-alliance.css?v=20261116plb-alliance-home-v3" />
+    <link rel="stylesheet" href="/wow-forever-squad.css?v=20261208plb-campaign-v3" />
+    <link rel="stylesheet" href="/home-alliance.css?v=20261208plb-campaign-v3" />
   </head>
   <body class="wf-alliance ha-home">
     <div class="app-wrap">
@@ -36,9 +36,8 @@
         <nav class="top-nav ha-nav" aria-label="Main">
           <a href="/" class="nav-current" aria-current="page">Home</a>
           <a href="/guild-leaderboard" title="Forever guild leveling leaderboard · Bulwark">Guild LB</a>
-          <a href="/market" title="Forever craft Market Hall">Market</a>
-          <a href="/achievements" title="TBC Classic achievements archive">Achievements</a>
-          <a href="/profile.html" title="Forever Main &amp; Twinks, TBC characters, achievements">Profile</a>
+          <a href="/achievements" title="WoW Forever guild achievements · Bulwark">Achievements</a>
+          <a href="/profile.html" title="Discord profile, Forever characters, achievements">Profile</a>
         </nav>
       </header>
 
@@ -64,7 +63,7 @@
           <h1 id="ha-title" class="ha-title">&lt;Bulwark&gt;</h1>
           <p class="ha-kicker">Forever EU Normal</p>
           <p class="ha-lede">
-            Alliance chapter two — walk through the Gates of Stormwind, climb the leveling board, and keep the TBC story on Achievements.
+            Alliance chapter two — walk through the Gates of Stormwind, climb the guild board, and advance Bulwark’s Forever campaign together.
           </p>
           <div class="ha-actions">
             <a class="ha-cta ha-cta--gold" href="/guild-leaderboard">Guild Leaderboard</a>
@@ -72,6 +71,52 @@
           </div>
         </div>
       </main>
+
+      <section class="ha-progress" id="guild-progress" aria-labelledby="ha-progress-title" aria-busy="true" data-state="loading">
+        <div class="ha-progress-inner">
+          <div class="ha-progress-grid">
+            <div class="ha-tier">
+              <p class="ha-progress-kicker">Guild campaign</p>
+              <div class="ha-tier-head">
+                <span class="ha-tier-crest" data-gp="crestwrap" aria-hidden="true" hidden>
+                  <img data-gp="crest" src="/images/wow-forever/frame-proven.svg" alt="" width="120" height="120" decoding="async" />
+                  <span class="ha-tier-crest-numeral" data-gp="numeral"></span>
+                </span>
+                <div>
+                  <h2 id="ha-progress-title" class="ha-tier-title" data-gp="title">Loading guild progress…</h2>
+                  <p class="ha-tier-motto" data-gp="motto"></p>
+                </div>
+              </div>
+              <div class="ha-tier-meter" data-gp="meter" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <p class="ha-tier-next" data-gp="next"></p>
+              <a class="ha-cta" href="/achievements#guild-challenges">Campaign phases</a>
+            </div>
+
+            <div class="ha-challenges">
+              <h3 class="ha-progress-kicker" data-gp="challenges-title">Active challenges</h3>
+              <ul class="ha-challenge-list" data-gp="challenges">
+                <li class="ha-skeleton">Reading the guild ledger…</li>
+              </ul>
+            </div>
+          </div>
+
+          <dl class="ha-stats" data-gp="stats"></dl>
+
+          <div class="ha-progress-foot">
+            <div>
+              <h3 class="ha-progress-kicker">Guild spotlights</h3>
+              <ol class="ha-achievers" data-gp="achievers"></ol>
+            </div>
+            <div>
+              <h3 class="ha-progress-kicker">Latest</h3>
+              <ul class="ha-feed" data-gp="recent"></ul>
+            </div>
+          </div>
+        </div>
+      </section>
+      <noscript><style>.ha-progress { display: none; }</style></noscript>
 
       <footer class="footer ha-footer">
         <div class="dots" aria-hidden="true">
@@ -85,6 +130,7 @@
       </footer>
     </div>
 
-    <script defer src="/auth-ui.js?v=20261116plb-alliance-home-v4"></script>
+    <script defer src="/home-alliance.js?v=20261208plb-campaign-v3"></script>
+    <script defer src="/auth-ui.js?v=20261208plb-ia-nav-v1"></script>
   </body>
 </html>

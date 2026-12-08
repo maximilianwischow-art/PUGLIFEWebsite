@@ -1919,3 +1919,106 @@ body.wf-alliance .hero-brand.wf-tavern {
     animation: none;
   }
 }
+
+/* Shared WoW icon frame */
+.plb-wow-icon {
+  --plb-wow-icon-size: 40px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--plb-wow-icon-size);
+  height: var(--plb-wow-icon-size);
+  overflow: hidden;
+  border: 1px solid #05080d;
+  border-radius: 4px;
+  background: linear-gradient(160deg, #13233a 0%, #0a1424 60%, #060c16 100%);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(200, 149, 62, 0.55);
+  vertical-align: middle;
+  transition: box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.plb-wow-icon::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+}
+
+.plb-wow-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+  transform-origin: center;
+}
+
+/* Custom painted badges already include their own ornate frame — don't crop it. */
+.plb-wow-icon.is-custom-badge {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.plb-wow-icon.is-custom-badge::after {
+  display: none;
+}
+
+.plb-wow-icon.is-custom-badge img {
+  transform: none;
+  object-fit: contain;
+}
+
+.plb-wow-icon img[hidden] {
+  display: none;
+}
+
+.plb-wow-icon--sm {
+  --plb-wow-icon-size: 28px;
+}
+
+.plb-wow-icon--md {
+  --plb-wow-icon-size: 40px;
+}
+
+.plb-wow-icon--lg {
+  --plb-wow-icon-size: 52px;
+}
+
+.plb-wow-icon.is-missing::before {
+  content: "";
+  position: absolute;
+  inset: 28%;
+  border: 1px solid rgba(200, 149, 62, 0.35);
+  transform: rotate(45deg);
+}
+
+.plb-wow-icon.is-earned {
+  box-shadow:
+    0 0 10px rgba(232, 198, 117, 0.38),
+    0 0 2px rgba(244, 222, 161, 0.5),
+    inset 0 0 0 1px rgba(244, 222, 161, 0.8);
+}
+
+.plb-wow-icon.is-locked {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.6),
+    inset 0 0 0 1px rgba(148, 163, 184, 0.22);
+}
+
+.plb-wow-icon.is-locked img {
+  filter: grayscale(1) brightness(0.55);
+}
+
+.plb-wow-icon.is-locked.is-missing::before {
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plb-wow-icon {
+    transition: none;
+  }
+}

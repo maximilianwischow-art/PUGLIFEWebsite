@@ -333,7 +333,12 @@ import {
   foreverSlugFromCharacterName as wowForeverSlugFromCharacterName,
   normalizeForeverNameKey as wowForeverNormalizeNameKey,
 } from "./lib/wow-forever-guild.mjs";
-import { readForeverGearSnapshot, recordForeverGearSnapshot } from "./lib/forever-gear-db.mjs";
+import {
+  readForeverGearSnapshot,
+  recordForeverGearSnapshot,
+  listForeverGearSlugs,
+  listForeverBisCaches,
+} from "./lib/forever-gear-db.mjs";
 import {
   annotateForeverGearBis,
   foreverSpecFromBlizzard,
@@ -341,6 +346,7 @@ import {
 } from "./lib/wowhead-forever-bis.mjs";
 import {
   missingForeverBis,
+  coveredForeverPrebisSlots,
   roleForForeverSpec,
   suggestDungeonGroups,
 } from "./lib/forever-dungeons.mjs";
@@ -354,6 +360,18 @@ import {
   rollDungeonWeek,
   writeDungeonWeekStore,
 } from "./lib/forever-dungeon-week.mjs";
+import {
+  FOREVER_BADGE_CATALOG,
+  resolveForeverBadges,
+  foreverFrameFromCount,
+  scoreClaimSuggestions,
+} from "./lib/forever-achievements.mjs";
+import {
+  computeGuildMetrics,
+  evaluateGuildProgress,
+  normalizeForeverGuildSticky,
+  FOREVER_CAMPAIGN_ID,
+} from "./lib/forever-guild-challenges.mjs";
 
 /**
  * Phase 4 cutover flag. When set, `/api/profile/me/badges` reads from the
@@ -437,7 +455,7 @@ const __dirname = path.dirname(__filename);
 const publicDir = path.join(__dirname, "public");
 
 /** Bumped each release; exposed on `/api/health` so production deploys are easy to verify. */
-const API_BUILD_ID = "20260929plb-ch1-scroll-timeline-cta-v1";
+const API_BUILD_ID = "20261208plb-forever-links-v2";
 
 function htmlWithApiBuildAssetVersions(html, assetPaths = []) {
   let out = String(html || "");
@@ -536,7 +554,7 @@ app.get("/admin.html", async (req, res) => {
   }
   try {
     const raw = await readFile(path.join(publicDir, "admin.html"), "utf8");
-    const html = htmlWithApiBuildAssetVersions(raw, ["/admin.js", "/styles.min.css"]);
+    const html = htmlWithApiBuildAssetVersions(raw, ["/admin.js", "/admin-forever-links.js", "/styles.min.css"]);
     res.setHeader("Cache-Control", "no-store, max-age=0");
     return res.type("html").send(html);
   } catch (error) {
@@ -564,10 +582,29 @@ app.get("/heart-of-darkness.html", (req, res) => {
 });
 
 app.get("/voting.html", (_req, res) => {
-  return res.redirect(302, "/achievements#hall-of-fame");
+  return res.redirect(302, "/tbc-archive#hall-of-fame");
 });
 
 async function sendAchievementsPage(_req, res) {
+  try {
+    const raw = await readFile(path.join(publicDir, "forever-achievements.html"), "utf8");
+    const html = htmlWithApiBuildAssetVersions(raw, [
+      "/styles.min.css",
+      "/wow-forever-squad.css",
+      "/guild-leaderboard.css",
+      "/forever-achievements.css",
+      "/forever-achievements.js",
+      "/auth-ui.js",
+    ]);
+    res.setHeader("Cache-Control", "no-store, max-age=0");
+    return res.type("html").send(html);
+  } catch (error) {
+    console.error("Failed to serve Achievements page:", error?.message || error);
+    return res.status(500).send("Failed to load Achievements.");
+  }
+}
+
+async function sendTbcArchivePage(_req, res) {
   try {
     const raw = await readFile(path.join(publicDir, "chapter-one.html"), "utf8");
     const html = htmlWithApiBuildAssetVersions(raw, [
@@ -580,15 +617,16 @@ async function sendAchievementsPage(_req, res) {
     res.setHeader("Cache-Control", "no-store, max-age=0");
     return res.type("html").send(html);
   } catch (error) {
-    console.error("Failed to serve Achievements page:", error?.message || error);
-    return res.status(500).send("Failed to load Achievements.");
+    console.error("Failed to serve TBC archive page:", error?.message || error);
+    return res.status(500).send("Failed to load TBC archive.");
   }
 }
 
 app.get(["/achievements", "/achievements/"], sendAchievementsPage);
+app.get(["/tbc-archive", "/tbc-archive/"], sendTbcArchivePage);
 
 app.get(["/chapter-1", "/chapter-1/", "/chapter-one.html"], (_req, res) => {
-  return res.redirect(302, "/achievements");
+  return res.redirect(302, "/tbc-archive");
 });
 
 app.get(["/wow-forever", "/wow-forever/", "/wow-forever-squad.html"], (_req, res) => {
@@ -606,8 +644,7 @@ app.get(
 );
 
 function sendProfessionLeaderboardPage(_req, res) {
-  res.setHeader("Cache-Control", "no-store, max-age=0");
-  res.sendFile(path.join(publicDir, "profession-leaderboard.html"));
+  return res.redirect(302, "/guild-leaderboard");
 }
 
 app.get(
@@ -616,15 +653,13 @@ app.get(
 );
 
 function sendDungeonFinderPage(_req, res) {
-  res.setHeader("Cache-Control", "no-store, max-age=0");
-  res.sendFile(path.join(publicDir, "dungeon-finder.html"));
+  return res.redirect(302, "/guild-leaderboard");
 }
 
 app.get(["/dungeon-finder", "/dungeon-finder/", "/dungeon-finder.html"], sendDungeonFinderPage);
 
 function sendDungeonLeaderboardPage(_req, res) {
-  res.setHeader("Cache-Control", "no-store, max-age=0");
-  res.sendFile(path.join(publicDir, "dungeon-leaderboard.html"));
+  return res.redirect(302, "/guild-leaderboard");
 }
 
 app.get(
@@ -633,8 +668,7 @@ app.get(
 );
 
 function sendCraftMarketPage(_req, res) {
-  res.setHeader("Cache-Control", "no-store, max-age=0");
-  res.sendFile(path.join(publicDir, "craft-market.html"));
+  return res.redirect(302, "/guild-leaderboard");
 }
 
 app.get(["/market", "/market/", "/craft-market", "/craft-market/", "/craft-market.html"], sendCraftMarketPage);
@@ -16700,32 +16734,48 @@ const FOREVER_FRAME_TIERS = Object.freeze([
   { tier: 5, min: 7, id: "legend", label: "Legend" },
 ]);
 
-function foreverAchievementCount(discordUserId) {
+function foreverMembersByNameKeySync(claims = []) {
+  const membersByNameKey = new Map();
+  const rosterMembers = cachedForeverGuildRoster?.members;
+  if (Array.isArray(rosterMembers) && rosterMembers.length) {
+    for (const member of rosterMembers) {
+      const key = member?.nameKey || wowForeverNormalizeNameKey(member?.characterName);
+      if (key) membersByNameKey.set(key, member);
+    }
+    return membersByNameKey;
+  }
+  for (const claim of claims) {
+    const key = claim?.nameKey || wowForeverNormalizeNameKey(claim?.characterName);
+    if (!key) continue;
+    membersByNameKey.set(key, {
+      characterName: claim?.characterName || "",
+      nameKey: key,
+      level: claim?.level,
+    });
+  }
+  return membersByNameKey;
+}
+
+function resolveForeverBadgesForDiscordUserSync(discordUserId) {
   const id = String(discordUserId || "").trim();
-  if (!id) return 0;
+  if (!id) return resolveForeverBadges({ claims: [], membersByNameKey: new Map() });
   try {
-    const user = identityUserGetByDiscordId(id);
-    if (!user?.id) return 0;
-    return (badgeStateGetByUserId(user.id) || []).filter(
-      (row) => row?.earned && !GUILD_ROLE_BADGE_IDS.has(String(row.badgeId || ""))
-    ).length;
+    const claims = wowForeverClaimsListByUserId(id) || [];
+    return resolveForeverBadges({
+      claims,
+      membersByNameKey: foreverMembersByNameKeySync(claims),
+    });
   } catch {
-    return 0;
+    return resolveForeverBadges({ claims: [], membersByNameKey: new Map() });
   }
 }
 
+function foreverAchievementCount(discordUserId) {
+  return resolveForeverBadgesForDiscordUserSync(discordUserId).achievementCount;
+}
+
 function foreverFrameFromAchievementCount(count) {
-  const n = Math.max(0, Number(count) || 0);
-  let chosen = FOREVER_FRAME_TIERS[0];
-  for (const row of FOREVER_FRAME_TIERS) {
-    if (n >= row.min) chosen = row;
-  }
-  return {
-    achievementCount: n,
-    frameTier: chosen.tier,
-    frameId: chosen.id,
-    frameLabel: chosen.label,
-  };
+  return foreverFrameFromCount(count);
 }
 
 function publicWowForeverPick(row) {
@@ -18337,6 +18387,831 @@ app.get("/api/wow-forever/claims/me", (req, res) => {
 });
 
 /**
+ * GET /api/wow-forever/achievements/me
+ * Caller's Forever badges resolved from claims + live Bulwark roster.
+ */
+app.get("/api/wow-forever/achievements/me", async (req, res) => {
+  const session = getSessionFromRequest(req);
+  if (!session?.user?.id) return res.status(401).json({ ok: false, error: "Login required" });
+  try {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const claims = wowForeverClaimsListByUserId(session.user.id);
+    const membersByNameKey = new Map();
+    for (const member of bundle.members || []) {
+      const key = member?.nameKey || wowForeverNormalizeNameKey(member?.characterName);
+      if (key) membersByNameKey.set(key, member);
+    }
+    const result = resolveForeverBadges({ claims, membersByNameKey });
+    return res.json({
+      ok: true,
+      ...result,
+      badges: result.badges,
+      catalog: FOREVER_BADGE_CATALOG,
+      claims,
+      guild: bundle.guild,
+      fetchedAt: bundle.fetchedAt,
+      cacheHit: Boolean(bundle.cacheHit),
+    });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      ok: false,
+      error: error?.message || "Failed to load Forever achievements",
+    });
+  }
+});
+
+/** Per-Discord-account Forever achievement rows, sorted by achievementCount desc then displayName. */
+async function buildForeverGuildAchievementMembers(bundle) {
+  const allClaims = wowForeverClaimsListAll();
+  const membersByNameKey = new Map();
+  for (const member of bundle.members || []) {
+    const key = member?.nameKey || wowForeverNormalizeNameKey(member?.characterName);
+    if (key) membersByNameKey.set(key, member);
+  }
+
+  const claimsByUser = new Map();
+  for (const claim of allClaims) {
+    const discordUserId = String(claim?.userId || "").trim();
+    if (!discordUserId) continue;
+    if (!claimsByUser.has(discordUserId)) claimsByUser.set(discordUserId, []);
+    claimsByUser.get(discordUserId).push(claim);
+  }
+
+  const members = [];
+  for (const [discordUserId, claims] of claimsByUser) {
+    if (!claims.length) continue;
+    const result = resolveForeverBadges({ claims, membersByNameKey });
+    const main =
+      claims.find((c) => String(c?.role || "").toLowerCase() === "main") || claims[0] || null;
+    const avatar = String(main?.avatar || claims[0]?.avatar || "").trim();
+    const avatarUrl =
+      discordUserId && avatar
+        ? `https://cdn.discordapp.com/avatars/${discordUserId}/${avatar}.png?size=64`
+        : "";
+    members.push({
+      discordUserId,
+      displayName: String(main?.displayName || claims[0]?.displayName || ""),
+      characterName: String(main?.characterName || ""),
+      avatarUrl,
+      achievementCount: result.achievementCount,
+      frameTier: result.frame.frameTier,
+      frameId: result.frame.frameId,
+      frameLabel: result.frame.frameLabel,
+    });
+  }
+
+  members.sort((a, b) => {
+    if (b.achievementCount !== a.achievementCount) return b.achievementCount - a.achievementCount;
+    return String(a.displayName || "").localeCompare(String(b.displayName || ""));
+  });
+  return members;
+}
+
+/**
+ * GET /api/wow-forever/achievements/guild
+ * Public Forever achievement standings for claimed Discord accounts.
+ */
+app.get("/api/wow-forever/achievements/guild", async (req, res) => {
+  try {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const members = await buildForeverGuildAchievementMembers(bundle);
+    return res.json({
+      ok: true,
+      members,
+      guild: bundle.guild,
+      fetchedAt: bundle.fetchedAt,
+      cacheHit: Boolean(bundle.cacheHit),
+    });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      ok: false,
+      error: error?.message || "Failed to load Forever guild achievements",
+    });
+  }
+});
+
+const foreverGuildProgressPath = path.join(dataDir, "forever-guild-progress.json");
+let foreverGuildProgressSticky = null;
+
+function foreverMemberProfCapCount(member) {
+  let n = 0;
+  for (const prof of [member?.profession1, member?.profession2]) {
+    const pts = Number(prof?.skillPoints);
+    if (Number.isFinite(pts) && pts >= 300) n += 1;
+  }
+  return n;
+}
+
+function foreverMemberSecondaryCapCount(member) {
+  let n = 0;
+  for (const sec of Array.isArray(member?.secondaries) ? member.secondaries : []) {
+    const pts = Number(sec?.skillPoints);
+    if (Number.isFinite(pts) && pts >= 300) n += 1;
+  }
+  return n;
+}
+
+function computeForeverCampaignExtras(rosterMembers) {
+  const bySlug = new Map();
+  for (const member of Array.isArray(rosterMembers) ? rosterMembers : []) {
+    const slug = String(member?.slug || "").trim().toLowerCase();
+    if (slug) bySlug.set(slug, member);
+  }
+
+  const caches = listForeverBisCaches();
+  let prebisReadyCount = 0;
+  /** @type {Array<{ slug: string, characterName: string, covered: number, member: object|null }>} */
+  const prebisLeaders = [];
+  for (const slug of listForeverGearSlugs()) {
+    const worn = readForeverGearSnapshot(slug);
+    if (!worn.length) continue;
+    const member = bySlug.get(slug) || null;
+    const classId = String(member?.classId || "").trim().toLowerCase();
+    const lists = caches
+      .filter((entry) => !classId || entry.specKey.startsWith(`${classId}:`))
+      .map((entry) => entry.rows);
+    const pool = lists.length ? lists : caches.map((entry) => entry.rows);
+    let best = 0;
+    for (const rows of pool) {
+      best = Math.max(best, coveredForeverPrebisSlots(worn, rows));
+    }
+    if (best >= 4) prebisReadyCount += 1;
+    if (best > 0) {
+      prebisLeaders.push({
+        slug,
+        characterName: String(member?.characterName || slug),
+        covered: best,
+        member,
+      });
+    }
+  }
+  prebisLeaders.sort(
+    (a, b) => b.covered - a.covered || a.characterName.localeCompare(b.characterName)
+  );
+
+  let dungeonFarmerCount = 0;
+  /** @type {Array<{ slug: string, characterName: string, kills: number, member: object|null }>} */
+  const dungeonLeaders = [];
+  try {
+    const store = readDungeonWeekStore(dungeonWeekPath);
+    for (const [slugRaw, row] of Object.entries(store?.latest || {})) {
+      const kills = row?.kills && typeof row.kills === "object" ? row.kills : {};
+      const total = Object.values(kills).reduce((sum, n) => sum + (Number(n) || 0), 0);
+      if (total > 0) dungeonFarmerCount += 1;
+      if (total <= 0) continue;
+      const slug = String(slugRaw || "").trim().toLowerCase();
+      const member = bySlug.get(slug) || null;
+      dungeonLeaders.push({
+        slug,
+        characterName: String(row?.characterName || member?.characterName || slug),
+        kills: total,
+        member,
+      });
+    }
+  } catch (error) {
+    console.warn("[forever-guild-progress] dungeon farmers failed:", error?.message || error);
+  }
+  dungeonLeaders.sort(
+    (a, b) => b.kills - a.kills || a.characterName.localeCompare(b.characterName)
+  );
+
+  return { prebisReadyCount, dungeonFarmerCount, prebisLeaders, dungeonLeaders };
+}
+
+/**
+ * Home "standouts": one winner per category, preferring distinct people.
+ * @param {{
+ *   members: object[],
+ *   achievementMembers: object[],
+ *   extras: ReturnType<typeof computeForeverCampaignExtras>,
+ * }} args
+ */
+function buildForeverGuildSpotlights({ members, achievementMembers, extras }) {
+  const roster = Array.isArray(members) ? members : [];
+  const accounts = Array.isArray(achievementMembers) ? achievementMembers : [];
+  const usedKeys = new Set();
+
+  const takeKey = (row) => {
+    const userId = String(row?.discordUserId || "").trim();
+    if (userId) return `u:${userId}`;
+    const name = String(row?.characterName || "").trim().toLowerCase();
+    return name ? `c:${name}` : "";
+  };
+
+  const avatarFromMember = (member) => {
+    const url = String(member?.discord?.avatarUrl || member?.discord?.pictureUrl || "").trim();
+    return /^https:\/\//.test(url) ? url : "";
+  };
+
+  /** @type {Array<object>} */
+  const spotlights = [];
+
+  const push = (row) => {
+    if (!row) return;
+    const key = takeKey(row);
+    if (!key || usedKeys.has(key)) return;
+    usedKeys.add(key);
+    spotlights.push(row);
+  };
+
+  // 1) Forever badges
+  for (const m of accounts) {
+    if ((Number(m?.achievementCount) || 0) <= 0) continue;
+    push({
+      category: "forever",
+      categoryLabel: "Forever badges",
+      discordUserId: m.discordUserId || "",
+      displayName: m.displayName || m.characterName || "Member",
+      characterName: m.characterName || "",
+      avatarUrl: m.avatarUrl || "",
+      meta: `${Number(m.achievementCount) || 0} badge${Number(m.achievementCount) === 1 ? "" : "s"}${
+        m.frameLabel ? ` · ${m.frameLabel}` : ""
+      }`,
+      achievementCount: Number(m.achievementCount) || 0,
+      frameId: m.frameId || "",
+      frameLabel: m.frameLabel || "",
+    });
+    break;
+  }
+
+  // 2) Dungeon farmer
+  for (const lead of extras?.dungeonLeaders || []) {
+    const member = lead.member;
+    const discordUserId = String(member?.discord?.userId || "").trim();
+    push({
+      category: "dungeon",
+      categoryLabel: "Dungeon farmer",
+      discordUserId,
+      displayName:
+        String(member?.discord?.displayName || "").trim() || lead.characterName || "Member",
+      characterName: lead.characterName || "",
+      avatarUrl: avatarFromMember(member),
+      meta: `${lead.kills} last-boss kill${lead.kills === 1 ? "" : "s"}`,
+      kills: lead.kills,
+    });
+    if (spotlights.some((s) => s.category === "dungeon")) break;
+  }
+
+  // 3) Pre-BiS ready / closest
+  for (const lead of extras?.prebisLeaders || []) {
+    const member = lead.member;
+    const discordUserId = String(member?.discord?.userId || "").trim();
+    push({
+      category: "prebis",
+      categoryLabel: lead.covered >= 4 ? "Pre-BiS ready" : "Pre-BiS chase",
+      discordUserId,
+      displayName:
+        String(member?.discord?.displayName || "").trim() || lead.characterName || "Member",
+      characterName: lead.characterName || "",
+      avatarUrl: avatarFromMember(member),
+      meta: `${lead.covered} Pre-BiS/BiS slot${lead.covered === 1 ? "" : "s"}`,
+      covered: lead.covered,
+    });
+    if (spotlights.some((s) => s.category === "prebis")) break;
+  }
+
+  // 4) Craftsman — primary + secondary caps on one character
+  const craftsmen = roster
+    .map((member) => {
+      const primary = foreverMemberProfCapCount(member);
+      const secondary = foreverMemberSecondaryCapCount(member);
+      return {
+        member,
+        primary,
+        secondary,
+        score: primary * 10 + secondary,
+      };
+    })
+    .filter((row) => row.score > 0)
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        String(a.member?.characterName || "").localeCompare(String(b.member?.characterName || ""))
+    );
+  for (const row of craftsmen) {
+    const member = row.member;
+    const discordUserId = String(member?.discord?.userId || "").trim();
+    const parts = [];
+    if (row.primary) parts.push(`${row.primary} profession cap${row.primary === 1 ? "" : "s"}`);
+    if (row.secondary) parts.push(`${row.secondary} secondary cap${row.secondary === 1 ? "" : "s"}`);
+    push({
+      category: "craft",
+      categoryLabel: "Craftsman",
+      discordUserId,
+      displayName:
+        String(member?.discord?.displayName || "").trim() || member?.characterName || "Member",
+      characterName: String(member?.characterName || ""),
+      avatarUrl: avatarFromMember(member),
+      meta: parts.join(" · ") || "Trades capped",
+    });
+    if (spotlights.some((s) => s.category === "craft")) break;
+  }
+
+  // Fallback: fill with more Forever badge holders if a category was empty
+  if (spotlights.length < 4) {
+    for (const m of accounts) {
+      push({
+        category: "forever",
+        categoryLabel: "Forever badges",
+        discordUserId: m.discordUserId || "",
+        displayName: m.displayName || m.characterName || "Member",
+        characterName: m.characterName || "",
+        avatarUrl: m.avatarUrl || "",
+        meta: `${Number(m.achievementCount) || 0} badge${Number(m.achievementCount) === 1 ? "" : "s"}${
+          m.frameLabel ? ` · ${m.frameLabel}` : ""
+        }`,
+        achievementCount: Number(m.achievementCount) || 0,
+        frameId: m.frameId || "",
+        frameLabel: m.frameLabel || "",
+      });
+      if (spotlights.length >= 4) break;
+    }
+  }
+
+  return spotlights.slice(0, 4);
+}
+
+async function loadForeverGuildProgressSticky() {
+  if (foreverGuildProgressSticky) return foreverGuildProgressSticky;
+  let parsed = null;
+  try {
+    parsed = JSON.parse(await readFile(foreverGuildProgressPath, "utf8"));
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      console.warn("[forever-guild-progress] load failed:", error?.message || error);
+    }
+  }
+  foreverGuildProgressSticky = normalizeForeverGuildSticky(parsed);
+  if (String(parsed?.campaignId || "") !== FOREVER_CAMPAIGN_ID) {
+    console.log("[forever-guild-progress] soft-reset campaign →", FOREVER_CAMPAIGN_ID);
+  }
+  return foreverGuildProgressSticky;
+}
+
+async function saveForeverGuildProgressSticky(sticky) {
+  foreverGuildProgressSticky = sticky;
+  const tmpPath = `${foreverGuildProgressPath}.tmp`;
+  await writeFile(tmpPath, JSON.stringify(sticky, null, 2), "utf8");
+  await rename(tmpPath, foreverGuildProgressPath);
+}
+
+const FOREVER_GUILD_TIER_NUMERALS = ["I", "II", "III", "IV", "V"];
+
+/**
+ * GET /api/wow-forever/guild-progress
+ * Public guild-wide challenge ladder for Bulwark: metrics, tiers, top achievers, recent milestones.
+ */
+app.get("/api/wow-forever/guild-progress", async (req, res) => {
+  try {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const claimIndex = wowForeverBuildClaimIndex(wowForeverClaimsListAll());
+    const profileCache = new Map();
+    const members = wowForeverAttachDiscordLinkStatus(bundle.members, claimIndex, (userId) => {
+      const uid = String(userId || "").trim();
+      if (!uid) return null;
+      if (profileCache.has(uid)) return profileCache.get(uid);
+      const profile = profileGetByUserId(uid);
+      profileCache.set(uid, profile);
+      return profile;
+    });
+    const achievementMembers = await buildForeverGuildAchievementMembers(bundle);
+    const extras = computeForeverCampaignExtras(members);
+    const metrics = computeGuildMetrics({ members, achievementMembers, extras });
+
+    const sticky = await loadForeverGuildProgressSticky();
+    const progress = evaluateGuildProgress({ metrics, sticky, now: Date.now() });
+    if (progress.changed) {
+      try {
+        await saveForeverGuildProgressSticky(progress.sticky);
+      } catch (error) {
+        console.warn("[forever-guild-progress] save failed:", error?.message || error);
+      }
+    }
+
+    const recent = [];
+    for (const tier of progress.tiers) {
+      const tierUnlockedAt = tier.unlocked && tier.unlockedAt ? Number(tier.unlockedAt) : 0;
+      if (tierUnlockedAt) {
+        const numeral = FOREVER_GUILD_TIER_NUMERALS[tier.index - 1] || String(tier.index);
+        recent.push({
+          type: "phase",
+          label: `Phase ${numeral} unlocked · ${tier.name}`,
+          at: tierUnlockedAt,
+          order: 100 + tier.index,
+        });
+      }
+      for (const challenge of tier.challenges) {
+        if (!challenge.done || !challenge.completedAt) continue;
+        // The phase unlock entry already announces challenges that completed in the same evaluation.
+        if (tierUnlockedAt && Number(challenge.completedAt) === tierUnlockedAt) continue;
+        recent.push({
+          type: "challenge",
+          label: `Challenge complete: ${challenge.label}`,
+          at: Number(challenge.completedAt),
+          order: tier.index,
+        });
+      }
+    }
+    try {
+      const hits = foreverLevelMilestonesList(60)
+        .filter((row) => Number(row?.hitAt) > 0)
+        .sort((a, b) => Number(b.hitAt) - Number(a.hitAt))
+        .slice(0, 4);
+      for (const row of hits) {
+        const characterName = String(row.characterName || "").trim();
+        recent.push({
+          type: "level60",
+          label: `${characterName || "A member"} reached level 60`,
+          at: Number(row.hitAt),
+          characterName,
+        });
+      }
+    } catch (error) {
+      console.warn("[forever-guild-progress] level 60 list failed:", error?.message || error);
+    }
+    recent.sort((a, b) => b.at - a.at || (b.order || 0) - (a.order || 0));
+    for (const item of recent) delete item.order;
+
+    return res.json({
+      ok: true,
+      guild: bundle.guild,
+      fetchedAt: bundle.fetchedAt,
+      cacheHit: Boolean(bundle.cacheHit),
+      campaignId: progress.campaignId || FOREVER_CAMPAIGN_ID,
+      summary: {
+        memberCount: metrics.memberCount,
+        level60Count: metrics.level60Count,
+        linkedCount: metrics.linkedCount,
+        accountCount: metrics.accountCount,
+        achievementsEarned: metrics.achievementsEarned,
+        legendCount: metrics.legendCount,
+        dualProfessionCount: metrics.dualProfessionCount,
+        prebisReadyCount: metrics.prebisReadyCount,
+        dungeonFarmerCount: metrics.dungeonFarmerCount,
+      },
+      metrics,
+      tier: progress.tier,
+      tiers: progress.tiers,
+      topAchievers: buildForeverGuildSpotlights({
+        members,
+        achievementMembers,
+        extras,
+      }),
+      recent: recent.slice(0, 6),
+    });
+  } catch (error) {
+    const status = Number(error?.status) || 500;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      ok: false,
+      error: error?.message || "Failed to load Forever guild progress",
+    });
+  }
+});
+
+function publicForeverLinkMember(member) {
+  return {
+    characterName: String(member?.characterName || ""),
+    nameKey: String(member?.nameKey || wowForeverNormalizeNameKey(member?.characterName) || ""),
+    classId: member?.classId || "",
+    className: member?.className || "",
+    classColor: member?.classColor || "",
+    raceId: member?.raceId || "",
+    raceName: member?.raceName || "",
+    level: Number(member?.level) || 0,
+    rank: Number(member?.rank) || 0,
+    rankLabel: member?.rankLabel || "",
+  };
+}
+
+function assignForeverLinkForAdmin({
+  discordUserId,
+  characterName,
+  role = "twink",
+  displayName = "",
+  members = [],
+}) {
+  const uid = String(discordUserId || "").trim();
+  const nameKey = wowForeverNormalizeNameKey(characterName);
+  if (!uid) {
+    const err = new Error("discordUserId is required");
+    err.code = "BAD_REQUEST";
+    throw err;
+  }
+  if (!nameKey) {
+    const err = new Error("Character name is required");
+    err.code = "BAD_REQUEST";
+    throw err;
+  }
+  const member = (Array.isArray(members) ? members : []).find((m) => m.nameKey === nameKey);
+  if (!member) {
+    const err = new Error("Character is not on the Bulwark guild roster");
+    err.code = "NOT_ON_ROSTER";
+    throw err;
+  }
+
+  const identity = identityUserGetByDiscordId(uid);
+  const profile = profileGetByUserId(uid);
+  const resolvedDisplayName = String(
+    displayName ||
+      identity?.displayName ||
+      profile?.displayName ||
+      identity?.raidHelperName ||
+      member.characterName ||
+      ""
+  ).trim();
+
+  const existingClaims = wowForeverClaimsListByUserId(uid);
+  const requestedMain = String(role || "").trim() === "main";
+  const finalRole = requestedMain || !existingClaims.length ? "main" : "twink";
+
+  const claim = wowForeverClaimUpsert({
+    userId: uid,
+    displayName: resolvedDisplayName,
+    avatar: "",
+    characterName: member.characterName,
+    role: finalRole,
+    classId: member.classId,
+    raceId: member.raceId,
+    level: member.level,
+  });
+
+  try {
+    const user = identityUserUpsert({
+      discordUserId: uid,
+      raidHelperName: String(identity?.raidHelperName || resolvedDisplayName || member.characterName),
+      displayName: resolvedDisplayName || member.characterName,
+      source: "admin:forever-links",
+    });
+    identityCharacterUpsert({
+      userId: user.id,
+      characterName: member.characterName,
+      discoveredVia: "admin-forever-links",
+      source: "admin:forever-links",
+      isMain: String(claim.role) === "main",
+    });
+  } catch (e) {
+    console.warn("[admin forever-links] identity dual-write failed", e?.message || e);
+  }
+
+  return { claim, member, displayName: resolvedDisplayName };
+}
+
+/**
+ * GET /api/admin/forever-links
+ * Full roster overview keyed by character name + Discord profiles + suggestions.
+ */
+app.get("/api/admin/forever-links", async (req, res) => {
+  const session = requireAdminSession(req, res);
+  if (!session) return;
+  try {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const claims = wowForeverClaimsListAll();
+    const claimByNameKey = new Map(claims.map((c) => [c.nameKey, c]));
+    const claimedByUser = new Map();
+    for (const claim of claims) {
+      const uid = String(claim.userId || "").trim();
+      if (!uid) continue;
+      if (!claimedByUser.has(uid)) claimedByUser.set(uid, []);
+      claimedByUser.get(uid).push(claim);
+    }
+
+    const characters = (bundle.members || [])
+      .map((m) => {
+        const base = publicForeverLinkMember(m);
+        if (!base.nameKey) return null;
+        const claim = claimByNameKey.get(base.nameKey) || null;
+        const identity = claim ? identityUserGetByDiscordId(claim.userId) : null;
+        const profile = claim ? profileGetByUserId(claim.userId) : null;
+        return {
+          ...base,
+          linked: Boolean(claim),
+          claim: claim
+            ? {
+                ...claim,
+                profileDisplayName:
+                  profile?.displayName || identity?.displayName || claim.displayName || "",
+                identityRaidHelperName: identity?.raidHelperName || "",
+              }
+            : null,
+        };
+      })
+      .filter(Boolean)
+      .sort(
+        (a, b) =>
+          Number(b.linked) - Number(a.linked) ||
+          b.level - a.level ||
+          String(a.characterName || "").localeCompare(String(b.characterName || ""))
+      );
+
+    const unlinked = characters.filter((c) => !c.linked);
+    const linked = characters.filter((c) => c.linked).map((c) => c.claim);
+
+    const nowMs = Date.now();
+    const activeWindowMs = 30 * 24 * 60 * 60 * 1000;
+    const discords = identityUserListAll()
+      .map((user) => {
+        const discordUserId = String(user?.discordUserId || "").trim();
+        if (!discordUserId) return null;
+        const mine = claimedByUser.get(discordUserId) || [];
+        const profile = profileGetByUserId(discordUserId);
+        const lastSeenAt = Number(user.lastSeenAt) || 0;
+        const active30d = lastSeenAt > 0 && nowMs - lastSeenAt <= activeWindowMs;
+        const displayName = String(
+          profile?.displayName || user.displayName || user.raidHelperName || ""
+        ).trim();
+        return {
+          discordUserId,
+          displayName,
+          profileDisplayName: String(profile?.displayName || "").trim(),
+          raidHelperName: String(user.raidHelperName || "").trim(),
+          mainCharacterName: String(profile?.mainCharacterName || "").trim(),
+          lastSeenAt,
+          active30d,
+          claimCount: mine.length,
+          claims: mine.map((c) => ({
+            characterName: c.characterName,
+            role: c.role,
+            level: c.level,
+          })),
+          searchText: [
+            displayName,
+            profile?.displayName,
+            user.displayName,
+            user.raidHelperName,
+            profile?.mainCharacterName,
+            discordUserId,
+          ]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase(),
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) =>
+        Number(b.active30d) - Number(a.active30d) ||
+        String(a.displayName || a.discordUserId).localeCompare(String(b.displayName || b.discordUserId))
+      );
+
+    const suggestions = [];
+    for (const discord of discords) {
+      if (!unlinked.length) break;
+      const scored = scoreClaimSuggestions({
+        discordGlobalName: discord.displayName,
+        discordUsername: discord.raidHelperName || discord.displayName,
+        availableMembers: unlinked,
+      }).filter((row) => Number(row.suggestScore) >= 50);
+      for (const row of scored.slice(0, 3)) {
+        suggestions.push({
+          discordUserId: discord.discordUserId,
+          displayName: discord.displayName,
+          characterName: row.characterName,
+          nameKey: row.nameKey,
+          level: row.level,
+          className: row.className,
+          suggestScore: row.suggestScore,
+          suggestReason: row.suggestReason,
+        });
+      }
+    }
+    suggestions.sort((a, b) => b.suggestScore - a.suggestScore || a.characterName.localeCompare(b.characterName));
+
+    return res.json({
+      ok: true,
+      guild: bundle.guild,
+      fetchedAt: bundle.fetchedAt,
+      characters,
+      unlinked,
+      linked,
+      discords,
+      suggestions: suggestions.slice(0, 80),
+      stats: {
+        roster: characters.length,
+        unlinked: unlinked.length,
+        linked: linked.length,
+        discords: discords.length,
+        discordsUnlinked: discords.filter((d) => !d.claimCount).length,
+        active30dUnlinked: discords.filter((d) => d.active30d && !d.claimCount).length,
+        level60Unlinked: unlinked.filter((c) => Number(c.level) >= 60).length,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error?.message || "Failed to load Forever links" });
+  }
+});
+
+/**
+ * POST /api/admin/forever-links
+ * Admin assigns a Bulwark roster character to a Discord user as Forever main/twink.
+ * Body: { discordUserId, characterName, role?: "main"|"twink", displayName?: string }
+ */
+app.post("/api/admin/forever-links", async (req, res) => {
+  const session = requireAdminSession(req, res);
+  if (!session) return;
+  try {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const members = (bundle.members || []).map((m) => ({
+      ...m,
+      nameKey: m.nameKey || wowForeverNormalizeNameKey(m.characterName),
+    }));
+    const result = assignForeverLinkForAdmin({
+      discordUserId: req.body?.discordUserId,
+      characterName: req.body?.characterName,
+      role: req.body?.role,
+      displayName: req.body?.displayName,
+      members,
+    });
+    return res.json({
+      ok: true,
+      claim: result.claim,
+      claims: wowForeverClaimsListByUserId(result.claim.userId),
+      assignedBy: String(session.user.id),
+    });
+  } catch (error) {
+    const code = String(error?.code || "");
+    if (code === "CLAIM_TAKEN") return res.status(409).json({ ok: false, error: error.message });
+    if (code === "BAD_REQUEST" || code === "NOT_ON_ROSTER") {
+      return res.status(400).json({ ok: false, error: error.message });
+    }
+    return res.status(500).json({ ok: false, error: error?.message || "Failed to assign Forever link" });
+  }
+});
+
+/**
+ * POST /api/admin/forever-links/batch
+ * Commit staged Forever claims. Body: { assignments: [{ discordUserId, characterName, role?, displayName? }] }
+ */
+app.post("/api/admin/forever-links/batch", async (req, res) => {
+  const session = requireAdminSession(req, res);
+  if (!session) return;
+  try {
+    const assignments = Array.isArray(req.body?.assignments) ? req.body.assignments : [];
+    if (!assignments.length) return res.status(400).json({ ok: false, error: "assignments required" });
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const members = (bundle.members || []).map((m) => ({
+      ...m,
+      nameKey: m.nameKey || wowForeverNormalizeNameKey(m.characterName),
+    }));
+
+    const applied = [];
+    const failed = [];
+    for (const row of assignments) {
+      try {
+        const result = assignForeverLinkForAdmin({
+          discordUserId: row?.discordUserId,
+          characterName: row?.characterName,
+          role: row?.role,
+          displayName: row?.displayName,
+          members,
+        });
+        applied.push({
+          characterName: result.claim.characterName,
+          nameKey: result.claim.nameKey,
+          discordUserId: result.claim.userId,
+          role: result.claim.role,
+        });
+      } catch (error) {
+        failed.push({
+          characterName: String(row?.characterName || ""),
+          discordUserId: String(row?.discordUserId || ""),
+          error: error?.message || "failed",
+        });
+      }
+    }
+
+    return res.json({
+      ok: true,
+      applied,
+      failed,
+      assignedBy: String(session.user.id),
+    });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error?.message || "Failed to commit Forever links" });
+  }
+});
+
+/**
+ * DELETE /api/admin/forever-links
+ * Admin releases a Forever claim regardless of owner.
+ * Body: { characterName } or { nameKey }
+ */
+app.delete("/api/admin/forever-links", async (req, res) => {
+  const session = requireAdminSession(req, res);
+  if (!session) return;
+  try {
+    const nameKey = wowForeverNormalizeNameKey(req.body?.nameKey || req.body?.characterName || "");
+    if (!nameKey) return res.status(400).json({ ok: false, error: "Character name is required" });
+    const existing = wowForeverClaimGetByNameKey(nameKey);
+    if (!existing) return res.status(404).json({ ok: false, error: "No Forever claim for that character" });
+    wowForeverClaimRelease({ userId: existing.userId, nameKey });
+    return res.json({ ok: true, released: existing });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error?.message || "Failed to release Forever link" });
+  }
+});
+
+/**
  * GET /api/wow-forever/claims/available
  * Unclaimed Bulwark roster members + caller's current claims.
  */
@@ -18361,10 +19236,16 @@ app.get("/api/wow-forever/claims/available", async (req, res) => {
         level: m.level,
         rankLabel: m.rankLabel,
       }));
+    const suggested = scoreClaimSuggestions({
+      discordGlobalName: session.user.globalName,
+      discordUsername: session.user.username,
+      availableMembers: available,
+    });
     return res.json({
       ok: true,
       claims: mine,
-      available,
+      available: suggested,
+      suggestions: suggested.filter((s) => s.suggestScore > 0).slice(0, 5),
       guild: bundle.guild,
       fetchedAt: bundle.fetchedAt,
       cacheHit: Boolean(bundle.cacheHit),
@@ -18404,6 +19285,25 @@ app.put("/api/wow-forever/claims", async (req, res) => {
       raceId: member.raceId,
       level: member.level,
     });
+
+    try {
+      const user = identityUserUpsert({
+        discordUserId: String(session.user.id),
+        raidHelperName: String(session.user.globalName || session.user.username || member.characterName),
+        displayName: String(session.user.globalName || session.user.username || ""),
+        source: "forever-claim",
+      });
+      identityCharacterUpsert({
+        userId: user.id,
+        characterName: member.characterName,
+        discoveredVia: "forever-claim",
+        source: "forever-claim",
+        isMain: role === "main",
+      });
+    } catch (e) {
+      console.warn("forever claim identity dual-write failed", e?.message || e);
+    }
+
     return res.json({
       ok: true,
       claim,
@@ -18495,12 +19395,26 @@ app.get("/api/profile/public/:userId", async (req, res) => {
       badges = [];
     }
 
+    let foreverAchievements = null;
+    try {
+      const bundle = await getCachedForeverGuildRosterBundle();
+      const membersByNameKey = new Map();
+      for (const member of bundle.members || []) {
+        const key = member?.nameKey || wowForeverNormalizeNameKey(member?.characterName);
+        if (key) membersByNameKey.set(key, member);
+      }
+      foreverAchievements = resolveForeverBadges({ claims: foreverClaims, membersByNameKey });
+    } catch {
+      foreverAchievements = resolveForeverBadgesForDiscordUserSync(userId);
+    }
+
     return res.json({
       ok: true,
       profile,
       foreverClaims,
       linkedCharacters,
       badges,
+      foreverAchievements,
     });
   } catch (error) {
     return res.status(500).json({ ok: false, error: error?.message || "Failed to load public profile" });

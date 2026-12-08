@@ -256,6 +256,83 @@ body.wf-alliance .secondary-btn {
   color: #86efac;
 }
 
+.profile-forever-suggestions {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.profile-forever-suggestions[hidden] {
+  display: none !important;
+}
+
+.profile-forever-suggest-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--gold-light, #e8c675);
+}
+
+.profile-forever-suggest-lede {
+  margin: 0;
+}
+
+.profile-forever-available--suggest {
+  max-height: none;
+  border: 1px solid rgba(200, 149, 62, 0.35);
+  border-radius: 10px;
+  padding: 0.45rem;
+  background: rgba(23, 79, 138, 0.18);
+}
+
+.profile-forever-available .avail-suggest {
+  font-size: 0.72rem;
+  color: var(--gold-light, #e8c675);
+}
+
+.profile-forever-achievements,
+.profile-tbc-achievements {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(200, 149, 62, 0.18);
+}
+
+.profile-forever-achievements:first-of-type {
+  margin-top: 0.65rem;
+}
+
+.profile-forever-frame-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--gold-light, #e8c675);
+}
+
+.profile-forever-frame-summary img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.profile-forever-badge-grid-inner {
+  margin-top: 0.35rem;
+}
+
+.profile-forever-badge-tile .plb-wow-icon {
+  margin-top: 0.3rem;
+}
+
+body.wf-alliance .profile-forever-badge-tile.is-earned {
+  border-color: rgba(200, 149, 62, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(244, 222, 161, 0.08);
+}
+
+.profile-forever-badge-tile.is-locked {
+  opacity: 0.75;
+}
+
 body.profile-public-view #profileSettingsTab,
 body.profile-public-view [data-profile-panel="settings"] {
   display: none !important;

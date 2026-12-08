@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="PUG LIFE BALANCE profile — Forever Main & Twinks, TBC Classic characters, and achievements."
+      content="PUG LIFE BALANCE profile — Discord login, Forever characters, and guild achievements for &lt;Bulwark&gt;."
     />
     <title>PUG LIFE BALANCE · Profile</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -24,8 +24,8 @@
     />
     <link rel="stylesheet" href="/styles.min.css?v=20261116plb-alliance-profile-v3" />
     <link rel="stylesheet" href="/tailwind.css?v=20260506tw1" />
-    <link rel="stylesheet" href="/wow-forever-squad.css?v=20261116plb-alliance-profile-v3" />
-    <link rel="stylesheet" href="/profile-alliance.css?v=20261116plb-alliance-profile-v3" />
+    <link rel="stylesheet" href="/wow-forever-squad.css?v=20261208plb-campaign-v2" />
+    <link rel="stylesheet" href="/profile-alliance.css?v=20261208plb-campaign-v2" />
   </head>
   <body class="framework-bg-vivid wf-alliance">
     <div class="stars" id="stars" aria-hidden="true"></div>
@@ -54,9 +54,8 @@
         <nav class="top-nav" aria-label="Main">
           <a href="/">Home</a>
           <a href="/guild-leaderboard" title="Forever guild leveling leaderboard · Bulwark">Guild LB</a>
-          <a href="/market" title="Forever craft Market Hall">Market</a>
-          <a href="/achievements" title="TBC Classic achievements archive">Achievements</a>
-          <a href="/profile.html" class="nav-current" aria-current="page">Profile</a>
+          <a href="/achievements" title="WoW Forever guild achievements · Bulwark">Achievements</a>
+          <a href="/profile.html" class="nav-current" aria-current="page" title="Discord profile, Forever characters, achievements">Profile</a>
         </nav>
         <div class="hero-divider" aria-hidden="true"></div>
       </header>
@@ -138,15 +137,37 @@
 
             <section class="card profile-tbc-card" aria-labelledby="profileTbcTitle">
               <h3 class="section-title" id="profileTbcTitle">TBC Classic characters</h3>
-              <p class="subtle profile-card-lede">Archive identities linked via Account Assignment.</p>
+              <p class="subtle profile-card-lede">
+                Archive identities linked via Identity Management.
+                <a href="/tbc-archive">Open Chapter One archive</a>
+              </p>
               <ul id="profileTbcList" class="profile-tbc-list" aria-live="polite"></ul>
             </section>
 
             <section class="card profile-badges-card">
               <h3 class="section-title">Achievements</h3>
               <div class="profile-role-badge-host" id="profileRoleBadgeHost" aria-live="polite" hidden></div>
-              <div class="profile-badges-categories" id="profileBadgesCategories" aria-live="polite">
-                <p class="subtle">Loading badges…</p>
+
+              <div class="profile-forever-achievements" id="profileForeverAchievements" aria-labelledby="profileForeverAchTitle">
+                <h4 class="profile-badge-category-title" id="profileForeverAchTitle">Forever · Bulwark</h4>
+                <p class="subtle profile-card-lede">
+                  Live Forever progress.
+                  <a href="/achievements">Open Forever achievements</a>
+                </p>
+                <div id="profileForeverBadgeGrid" class="profile-forever-badge-grid" aria-live="polite">
+                  <p class="subtle">Loading Forever achievements…</p>
+                </div>
+              </div>
+
+              <div class="profile-tbc-achievements" aria-labelledby="profileTbcAchTitle">
+                <h4 class="profile-badge-category-title" id="profileTbcAchTitle">TBC Archive</h4>
+                <p class="subtle profile-card-lede">
+                  Chapter One badges.
+                  <a href="/tbc-archive">Open Chapter One archive</a>
+                </p>
+                <div class="profile-badges-categories" id="profileBadgesCategories" aria-live="polite">
+                  <p class="subtle">Loading badges…</p>
+                </div>
               </div>
             </section>
           </div>
@@ -202,6 +223,7 @@
               <h3 class="section-title" id="profileForeverSettingsTitle">Forever Main &amp; Twinks</h3>
               <p class="subtle profile-card-lede">
                 Claim unclaimed &lt;Bulwark&gt; roster characters. One Main, any number of Twinks.
+                When your Discord display name matches a character, we surface those suggestions first.
               </p>
               <div id="profileForeverClaimsMine" class="profile-forever-mine" aria-live="polite"></div>
               <div class="profile-forever-claim-tools">
@@ -215,6 +237,7 @@
                   />
                 </label>
                 <p id="profileForeverClaimStatus" class="profile-forever-claim-status subtle" aria-live="polite"></p>
+                <div id="profileForeverSuggestions" class="profile-forever-suggestions" aria-live="polite"></div>
                 <ul id="profileForeverAvailable" class="profile-forever-available"></ul>
               </div>
             </section>
@@ -238,8 +261,8 @@
     <script defer src="/session-api-cache.js?v=20261116plb-alliance-profile-v3"></script>
     <script defer src="/events-roster-ui.js?v=20261116plb-alliance-profile-v3"></script>
     <script defer src="/badge-catalog-ui.js?v=20261116plb-alliance-profile-v3"></script>
-    <script defer src="/profile.js?v=20261116plb-alliance-profile-v3"></script>
-    <script defer src="/auth-ui.js?v=20261116plb-alliance-profile-v4"></script>
+    <script defer src="/profile.js?v=20261208plb-campaign-v2"></script>
+    <script defer src="/auth-ui.js?v=20261208plb-ia-nav-v1"></script>
     <script defer src="/cookie-notice.js?v=20260507mobile1"></script>
   </body>
 </html>

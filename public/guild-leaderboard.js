@@ -284,7 +284,9 @@
     el.breakdowns.hidden = total === 0;
     if (el.breakdownLede) {
       const bits = [];
-      if (s.guildMasterName) bits.push(`Guild Master: ${s.guildMasterName}`);
+      if (s.guildMasterName) {
+        bits.push(`${s.guildMasterRankLabel || "Big Shield"}: ${s.guildMasterName}`);
+      }
       if (s.officerCount != null) bits.push(`${s.officerCount} officers`);
       if (s.topLevelCount != null) bits.push(`${s.topLevelCount} at 60`);
       if (s.nearCapCount != null) bits.push(`${s.nearCapCount} at 50+`);

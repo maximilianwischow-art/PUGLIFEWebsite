@@ -1,0 +1,20 @@
+{
+  "forever-linked": "achievement_reputation_08",
+  "forever-main-claimed": "achievement_character_human_male",
+  "forever-level-30": "achievement_level_30",
+  "forever-level-60": "achievement_level_60",
+  "forever-prof-150": "inv_misc_wrench_01",
+  "forever-prof-300": "trade_blacksmithing",
+  "forever-dual-prof": "inv_gizmo_02",
+  "forever-rank-member": "inv_shirt_guildtabard_01",
+  "forever-rank-veteran": "inv_bannerpvp_02",
+  "challenge-memberCount": "inv_misc_groupneedmore",
+  "challenge-level60Count": "ability_warrior_rallyingcry",
+  "challenge-linkedCount": "inv_letter_15",
+  "challenge-classesAt60": "spell_holy_championsbond",
+  "challenge-racesAt60": "achievement_character_dwarf_male",
+  "challenge-professionCaps": "achievement_guildperk_workingovertime",
+  "challenge-secondaryCaps": "inv_misc_food_15",
+  "challenge-achievementsEarned": "achievement_general",
+  "challenge-legendCount": "achievement_dungeon_heroic_gloryoftheraider"
+}

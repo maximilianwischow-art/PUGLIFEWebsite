@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="PUG LIFE BALANCE Forever achievements — guild recognition for &lt;Bulwark&gt; on WoW Forever."
+    />
+    <title>PUG LIFE BALANCE · Achievements</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Nunito:wght@300;400;600;700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="preload"
+      as="image"
+      href="/images/wow-forever/gates-of-stormwind.webp"
+      type="image/webp"
+      fetchpriority="high"
+    />
+    <link rel="stylesheet" href="/styles.min.css?v=20261208plb-forever-ach-v1" />
+    <link rel="stylesheet" href="/tailwind.css?v=20260506tw1" />
+    <link rel="stylesheet" href="/wow-forever-squad.css?v=20261208plb-campaign-v2" />
+    <link rel="stylesheet" href="/guild-leaderboard.css?v=20261127plb-gear-tier-v1" />
+    <link rel="stylesheet" href="/forever-achievements.css?v=20261208plb-campaign-v2" />
+  </head>
+  <body class="framework-bg-vivid wf-alliance">
+    <div class="stars" id="stars" aria-hidden="true"></div>
+    <div class="app-wrap">
+      <header class="hero">
+        <div class="hero-brand">
+          <h1 class="visually-hidden">PUG LIFE BALANCE · Achievements</h1>
+          <picture>
+            <source type="image/webp" srcset="/images/wow-forever/gates-of-stormwind.webp" />
+            <img
+              class="hero-banner"
+              src="/images/wow-forever/gates-of-stormwind.jpg"
+              alt=""
+              width="1920"
+              height="1080"
+              decoding="async"
+              loading="eager"
+              fetchpriority="high"
+            />
+          </picture>
+        </div>
+        <div class="wf-command-bar">
+          <p class="hero-sub">&lt;Bulwark&gt; · Forever EU Normal</p>
+          <div class="auth-top-right" data-auth-widget></div>
+        </div>
+        <nav class="top-nav" aria-label="Main">
+          <a href="/">Home</a>
+          <a href="/guild-leaderboard" title="Forever guild leveling leaderboard · Bulwark">Guild LB</a>
+          <a href="/achievements" class="nav-current" aria-current="page" title="WoW Forever guild achievements · Bulwark">Achievements</a>
+          <a href="/profile.html" title="Forever Main &amp; Twinks, TBC characters, achievements">Profile</a>
+        </nav>
+        <div class="hero-divider" aria-hidden="true"></div>
+      </header>
+
+      <main class="container glb-page fa-page">
+        <section class="card surface-elevated glb-hero-card" aria-labelledby="fa-title">
+          <div class="glb-hero-copy">
+            <p class="wf-kicker">Forever · &lt;Bulwark&gt;</p>
+            <h2 id="fa-title" class="section-title">Achievements</h2>
+            <p class="glb-lede muted">
+              Bulwark’s Forever campaign — claim a character, farm Pre-BiS, cap trades, and unlock guild phases together. Personal badges still mark your own frame tier.
+            </p>
+          </div>
+        </section>
+
+        <section id="guild-challenges" class="card surface-elevated fa-tiers-card" aria-labelledby="fa-tiers-title">
+          <div class="fa-section-head">
+            <div>
+              <h3 id="fa-tiers-title" class="glb-board-heading">Guild campaign</h3>
+              <p class="glb-board-lede">Phase I–II are live and auto-tracked. Later phases stay locked until Forever raid and PvP tracking arrive.</p>
+            </div>
+            <p id="faTiersStatus" class="glb-status muted" role="status"></p>
+          </div>
+          <div id="faTiers" class="fa-tiers" aria-live="polite">
+            <p class="fa-empty">Loading guild challenges…</p>
+          </div>
+        </section>
+
+        <section class="card surface-elevated fa-progress-card" aria-labelledby="fa-mine-title">
+          <div class="fa-section-head">
+            <div>
+              <h3 id="fa-mine-title" class="glb-board-heading">Your progress</h3>
+              <p class="glb-board-lede">Personal Forever badges and the frame tier they unlock.</p>
+            </div>
+            <p id="faMineStatus" class="glb-status muted" role="status"></p>
+          </div>
+
+          <div id="faGuest" class="fa-guest" hidden>
+            <p class="fa-guest-copy">
+              Log in with Discord to see your Forever achievement progress and frame tier.
+            </p>
+            <a class="auth-chip-link fa-login-cta" href="/auth/discord/login?next=/achievements">Login with Discord</a>
+          </div>
+
+          <div id="faMine" class="fa-mine" hidden>
+            <div class="fa-frame-summary" id="faFrameSummary" aria-live="polite"></div>
+            <div class="fa-badge-grid" id="faBadgeGrid" role="list" aria-label="Forever badges"></div>
+          </div>
+        </section>
+
+        <section class="card surface-elevated fa-guild-card" aria-labelledby="fa-guild-title">
+          <div class="fa-section-head">
+            <div>
+              <h3 id="fa-guild-title" class="glb-board-heading">Guild progress</h3>
+              <p class="glb-board-lede">Discord-linked &lt;Bulwark&gt; members ranked by Forever achievements.</p>
+            </div>
+            <p id="faGuildStatus" class="glb-status muted" role="status">Loading guild board…</p>
+          </div>
+          <div id="faGuild" class="fa-guild" aria-live="polite"></div>
+        </section>
+
+        <p class="fa-archive-note muted">
+          Looking for Chapter One (TBC Classic) achievements?
+          <a href="/tbc-archive">Open the TBC archive</a>.
+        </p>
+      </main>
+
+      <footer class="footer">
+        <div class="dots" aria-hidden="true">
+          <span class="dot"></span><span class="dot big"></span><span class="dot"></span>
+        </div>
+        <p><em>"PUG LIFE BALANCE - We are PUG!"</em></p>
+        <p class="footer-sub">WoW Forever · &lt;Bulwark&gt; · EU Normal</p>
+        <p class="footer-legal-links">
+          <a href="/privacy.html">Privacy</a> · <a href="/imprint.html">Imprint</a>
+        </p>
+      </footer>
+    </div>
+
+    <script defer src="/auth-ui.js?v=20261208plb-forever-ach-v1"></script>
+    <script defer src="/forever-achievements.js?v=20261208plb-campaign-v2"></script>
+  </body>
+</html>

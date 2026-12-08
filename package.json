@@ -15,6 +15,7 @@
     "audit:badges": "node scripts/audit-achievement-badges.mjs",
     "repack:badges": "node scripts/repack-achievement-badges.mjs",
     "fix:badges": "npm run repack:badges && npm run audit:badges",
+    "fetch:forever-icons": "node scripts/fetch-forever-icons.mjs",
     "generate:responsive-assets": "node scripts/generate-responsive-assets.mjs",
     "fetch-spec-icons": "node scripts/fetch-tbc-spec-icons.mjs",
     "guess-rh-wcl": "node scripts/guess-rh-wcl-links.mjs",

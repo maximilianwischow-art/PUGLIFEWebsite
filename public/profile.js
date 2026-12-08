@@ -8,6 +8,8 @@
  *   - DELETE /api/profile/me/picture
  *   - PUT    /api/profile/me/main-character (JSON: { mainCharacterName })
  *   - GET    /api/profile/me/badges
+ *   - GET    /api/wow-forever/claims/available
+ *   - GET    /api/wow-forever/achievements/me
  */
 
 (function profilePageMain() {
@@ -40,14 +42,23 @@
     tbcList: document.getElementById("profileTbcList"),
     foreverMine: document.getElementById("profileForeverClaimsMine"),
     foreverSearch: document.getElementById("profileForeverSearch"),
+    foreverSuggestions: document.getElementById("profileForeverSuggestions"),
     foreverAvailable: document.getElementById("profileForeverAvailable"),
     foreverClaimStatus: document.getElementById("profileForeverClaimStatus"),
+    foreverBadgeGrid: document.getElementById("profileForeverBadgeGrid"),
+    foreverAchievementsHost: document.getElementById("profileForeverAchievements"),
     settingsTab: document.getElementById("profileSettingsTab"),
   };
+
+  const FOREVER_ACHIEVEMENTS_ME_URL = "/api/wow-forever/achievements/me";
+  const FOREVER_FRAME_ICON = (id) =>
+    `/images/wow-forever/frame-${encodeURIComponent(id || "initiate")}.svg`;
+  const AVAILABLE_LIST_LIMIT = 200;
 
   const publicUserId = String(new URLSearchParams(window.location.search).get("user") || "").trim();
   let isPublicView = false;
   let foreverAvailableCache = [];
+  let foreverSuggestionsCache = [];
   let foreverClaimsCache = [];
 
   /** Cached active-roster fetch promise so badge resolution + key stats share one network call. */
@@ -189,6 +200,126 @@
       .join("");
   }
 
+  function normalizeForeverAchievementBadges(payload) {
+    if (!payload || typeof payload !== "object") return [];
+    const list = Array.isArray(payload.badges)
+      ? payload.badges
+      : Array.isArray(payload.catalog)
+        ? payload.catalog
+        : [];
+    return list
+      .map((b, index) => {
+        if (!b || typeof b !== "object") return null;
+        const id = String(b.id || "").trim();
+        if (!id) return null;
+        return {
+          id,
+          name: String(b.name || id),
+          description: String(b.description || b.defaultDescription || ""),
+          icon: String(b.icon || b.iconUrl || FOREVER_FRAME_ICON("initiate")),
+          earned: Boolean(b.earned),
+          sortOrder: Number(b.sortOrder) || index + 1,
+        };
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+  }
+
+  function normalizeForeverAchievementFrame(payload) {
+    if (!payload || typeof payload !== "object") return null;
+    const nested = payload.frame && typeof payload.frame === "object" ? payload.frame : null;
+    const count = Number(
+      nested?.achievementCount ?? payload.achievementCount ?? payload.earnedCount ?? 0
+    );
+    return {
+      achievementCount: Number.isFinite(count) ? Math.max(0, count) : 0,
+      frameTier: Number(nested?.frameTier ?? payload.frameTier ?? 0) || 0,
+      frameId: String(nested?.frameId ?? payload.frameId ?? "initiate").trim() || "initiate",
+      frameLabel: String(nested?.frameLabel ?? payload.frameLabel ?? "").trim() || "Initiate",
+    };
+  }
+
+  function renderForeverAchievementsSummary(payload, options = {}) {
+    if (!els.foreverBadgeGrid) return;
+    if (!payload || payload.ok === false) {
+      if (options.publicView) {
+        els.foreverBadgeGrid.innerHTML = `<p class="subtle">Forever achievements are not available on this public profile yet.</p>`;
+      } else if (options.error) {
+        els.foreverBadgeGrid.innerHTML = `<p class="subtle">${escapeHtml(options.error)}</p>`;
+      } else {
+        els.foreverBadgeGrid.innerHTML = `<p class="subtle">Forever achievements unavailable right now.</p>`;
+      }
+      return;
+    }
+
+    const badges = normalizeForeverAchievementBadges(payload);
+    const frame = normalizeForeverAchievementFrame(payload);
+    if (!badges.length) {
+      els.foreverBadgeGrid.innerHTML = `<p class="subtle">No Forever badges in the catalog yet.</p>`;
+      return;
+    }
+
+    const earnedCount = badges.filter((b) => b.earned).length;
+    const frameHtml = frame
+      ? `<div class="profile-forever-frame-summary">
+          <img src="${escapeHtml(FOREVER_FRAME_ICON(frame.frameId))}" alt="" width="28" height="28" decoding="async" />
+          <span>${escapeHtml(frame.frameLabel)} · ${earnedCount}/${badges.length} earned</span>
+        </div>`
+      : `<p class="subtle">${earnedCount}/${badges.length} Forever achievements earned</p>`;
+
+    const tiles = badges
+      .map((b) => {
+        const state = b.earned ? "is-earned" : "is-locked";
+        const icon = /^\/(?!\/)/.test(b.icon) ? b.icon : "";
+        const custom = icon.startsWith("/images/forever-badges/") ? " is-custom-badge" : "";
+        return `<div class="profile-badge-tile profile-forever-badge-tile achievement-badge-container ${state}" data-badge-id="${escapeHtml(b.id)}" title="${escapeHtml(b.description || b.name)}">
+          <span class="plb-wow-icon plb-wow-icon--lg ${state}${custom}${icon ? "" : " is-missing"}" aria-hidden="true">${
+            icon
+              ? `<img src="${escapeHtml(icon)}" alt="" width="52" height="52" loading="lazy" decoding="async" />`
+              : ""
+          }</span>
+          <span class="profile-badge-name">${escapeHtml(b.name)}</span>
+        </div>`;
+      })
+      .join("");
+
+    els.foreverBadgeGrid.innerHTML = `${frameHtml}<div class="profile-badge-grid profile-forever-badge-grid-inner">${tiles}</div>`;
+    // CSP blocks inline onerror; img error events don't bubble, so attach per image.
+    els.foreverBadgeGrid.querySelectorAll(".plb-wow-icon img").forEach((img) => {
+      img.addEventListener("error", () => {
+        img.hidden = true;
+        img.parentElement?.classList.add("is-missing");
+      });
+    });
+  }
+
+  async function loadForeverAchievements() {
+    if (!els.foreverBadgeGrid || isPublicView) return;
+    els.foreverBadgeGrid.innerHTML = `<p class="subtle">Loading Forever achievements…</p>`;
+    try {
+      const res = await fetch(FOREVER_ACHIEVEMENTS_ME_URL, { credentials: "include" });
+      if (res.status === 401) {
+        renderForeverAchievementsSummary(null, { error: "Sign in to view Forever achievements." });
+        return;
+      }
+      if (res.status === 404) {
+        renderForeverAchievementsSummary(null, {
+          error: "Forever achievements API is not live yet.",
+        });
+        return;
+      }
+      const payload = await res.json().catch(() => ({}));
+      if (!res.ok || payload?.ok === false) {
+        throw new Error(payload?.error || "Failed to load Forever achievements");
+      }
+      renderForeverAchievementsSummary(payload);
+    } catch (error) {
+      renderForeverAchievementsSummary(null, {
+        error: error?.message || "Failed to load Forever achievements",
+      });
+    }
+  }
+
   function renderForeverMine(claims) {
     if (!els.foreverMine) return;
     const list = Array.isArray(claims) ? claims : [];
@@ -216,36 +347,80 @@
       .join("");
   }
 
-  function renderForeverAvailable(rows) {
-    if (!els.foreverAvailable) return;
-    const q = String(els.foreverSearch?.value || "")
+  function sortBySuggestScore(rows) {
+    return [...(rows || [])].sort((a, b) => {
+      const aScore = Number(a?.suggestScore);
+      const bScore = Number(b?.suggestScore);
+      const aHas = Number.isFinite(aScore);
+      const bHas = Number.isFinite(bScore);
+      if (aHas || bHas) {
+        return (bHas ? bScore : -1) - (aHas ? aScore : -1);
+      }
+      return String(a?.characterName || "").localeCompare(String(b?.characterName || ""), undefined, {
+        sensitivity: "base",
+      });
+    });
+  }
+
+  function filterAvailableRows(rows, q) {
+    const query = String(q || "")
       .trim()
       .toLowerCase();
-    const filtered = (rows || []).filter((m) => {
-      if (!q) return true;
-      const hay = `${m.characterName} ${m.className} ${m.raceName}`.toLowerCase();
-      return hay.includes(q);
+    return (rows || []).filter((m) => {
+      if (!query) return true;
+      const hay = `${m.characterName || ""} ${m.className || ""} ${m.raceName || ""}`.toLowerCase();
+      return hay.includes(query);
     });
+  }
+
+  function availableRowHtml(m) {
+    const tone = m.classId ? ` class-${escapeHtml(m.classId)}` : "";
+    const score = Number(m.suggestScore);
+    const scoreHint =
+      Number.isFinite(score) && score > 0
+        ? `<span class="avail-suggest">Discord name match · ${escapeHtml(String(Math.round(score)))}</span>`
+        : "";
+    return `<li>
+      <div class="avail-meta">
+        <span class="avail-name${tone}">${escapeHtml(m.characterName)}</span>
+        <span class="avail-sub">${escapeHtml(m.raceName || "—")} · ${escapeHtml(m.className || "—")} · L${escapeHtml(m.level || "—")}</span>
+        ${scoreHint}
+      </div>
+      <div class="avail-actions">
+        <button type="button" class="primary-btn" data-forever-claim="main" data-character-name="${escapeHtml(m.characterName)}">Claim Main</button>
+        <button type="button" class="secondary-btn" data-forever-claim="twink" data-character-name="${escapeHtml(m.characterName)}">Claim Twink</button>
+      </div>
+    </li>`;
+  }
+
+  function renderForeverSuggestions(rows) {
+    if (!els.foreverSuggestions) return;
+    const q = els.foreverSearch?.value || "";
+    const scored = filterAvailableRows(rows, q).filter((m) => Number(m?.suggestScore) > 0);
+    if (!scored.length) {
+      els.foreverSuggestions.innerHTML = "";
+      els.foreverSuggestions.hidden = true;
+      return;
+    }
+    els.foreverSuggestions.hidden = false;
+    els.foreverSuggestions.innerHTML = `
+      <h4 class="profile-forever-suggest-title">Suggested for you</h4>
+      <p class="subtle profile-forever-suggest-lede">Closest Discord name matches on the unclaimed roster.</p>
+      <ul class="profile-forever-available profile-forever-available--suggest">
+        ${sortBySuggestScore(scored).map(availableRowHtml).join("")}
+      </ul>`;
+  }
+
+  function renderForeverAvailable(rows) {
+    if (!els.foreverAvailable) return;
+    const q = els.foreverSearch?.value || "";
+    const filtered = sortBySuggestScore(filterAvailableRows(rows, q));
+    renderForeverSuggestions(foreverSuggestionsCache);
     if (!filtered.length) {
       els.foreverAvailable.innerHTML = `<li class="subtle">No unclaimed characters match.</li>`;
       return;
     }
-    els.foreverAvailable.innerHTML = filtered
-      .slice(0, 80)
-      .map((m) => {
-        const tone = m.classId ? ` class-${escapeHtml(m.classId)}` : "";
-        return `<li>
-          <div class="avail-meta">
-            <span class="avail-name${tone}">${escapeHtml(m.characterName)}</span>
-            <span class="avail-sub">${escapeHtml(m.raceName || "—")} · ${escapeHtml(m.className || "—")} · L${escapeHtml(m.level || "—")}</span>
-          </div>
-          <div class="avail-actions">
-            <button type="button" class="primary-btn" data-forever-claim="main" data-character-name="${escapeHtml(m.characterName)}">Claim Main</button>
-            <button type="button" class="secondary-btn" data-forever-claim="twink" data-character-name="${escapeHtml(m.characterName)}">Claim Twink</button>
-          </div>
-        </li>`;
-      })
-      .join("");
+    els.foreverAvailable.innerHTML = filtered.slice(0, AVAILABLE_LIST_LIMIT).map(availableRowHtml).join("");
   }
 
   async function loadForeverClaimsAvailable() {
@@ -255,11 +430,22 @@
       const payload = await res.json().catch(() => ({}));
       if (!res.ok || payload?.ok === false) throw new Error(payload?.error || "Failed to load guild claims");
       foreverClaimsCache = payload.claims || [];
-      foreverAvailableCache = payload.available || [];
+      const available = Array.isArray(payload.available) ? payload.available : [];
+      foreverAvailableCache = sortBySuggestScore(available);
+      foreverSuggestionsCache = Array.isArray(payload.suggestions)
+        ? sortBySuggestScore(payload.suggestions)
+        : foreverAvailableCache.filter((m) => Number(m?.suggestScore) > 0);
       renderForeverMine(foreverClaimsCache);
       renderForeverOverview(foreverClaimsCache);
       renderForeverAvailable(foreverAvailableCache);
-      setStatus(els.foreverClaimStatus, `${foreverAvailableCache.length} unclaimed on roster`, null);
+      const suggestCount = foreverSuggestionsCache.filter((m) => Number(m?.suggestScore) > 0).length;
+      setStatus(
+        els.foreverClaimStatus,
+        suggestCount
+          ? `${foreverAvailableCache.length} unclaimed · ${suggestCount} suggested for you`
+          : `${foreverAvailableCache.length} unclaimed on roster`,
+        null
+      );
     } catch (error) {
       setStatus(els.foreverClaimStatus, error?.message || "Failed to load claims", "error");
     }
@@ -340,7 +526,7 @@
     els.mainSaveBtn.disabled = true;
     if (!linkedCharacters || !linkedCharacters.length) {
       els.mainHint.textContent =
-        "No character linked. Ask an admin to add a row on the Account Assignment table.";
+        "No character linked. Ask an admin to add a row in Identity Management.";
       els.mainSelect.disabled = true;
       els.mainSaveBtn.disabled = true;
     } else {
@@ -417,17 +603,19 @@
       applyHeroIdentity(payload.profile, linkedCharacters, foreverClaims);
       renderTbcList(linkedCharacters);
       renderForeverOverview(foreverClaims);
+      renderForeverAchievementsSummary(payload.foreverAchievements || null, { publicView: true });
       if (els.badgesHost) {
         const badgeIds = (payload.badges || []).map((b) => b.id).filter(Boolean);
         if (!badgeIds.length) {
-          els.badgesHost.innerHTML = `<p class="subtle">No archived achievements on this profile yet.</p>`;
+          els.badgesHost.innerHTML = `<p class="subtle">No TBC Archive badges on this profile yet.</p>`;
         } else {
-          els.badgesHost.innerHTML = `<p class="subtle">${badgeIds.length} achievement badge${
+          els.badgesHost.innerHTML = `<p class="subtle">${badgeIds.length} TBC Archive badge${
             badgeIds.length === 1 ? "" : "s"
-          } earned in TBC Classic.</p>
+          } earned.</p>
             <ul class="profile-tbc-list">${badgeIds
               .map((id) => `<li><code>${escapeHtml(id)}</code></li>`)
               .join("")}</ul>`;
+          renderPublicTbcBadgePanel(badgeIds);
         }
       }
     } catch (error) {
@@ -568,7 +756,7 @@
       setStatTile(
         "guild-rank",
         "—",
-        "Guild rank is set on the Account Assignment table — ask an admin to map your Discord ID.",
+        "Guild rank is set in Identity Management — ask an admin to map your Discord ID.",
       );
       renderProfileRoleBadge(null);
       return;
@@ -609,7 +797,7 @@
       roleHtml,
       role?.source === "attendance"
         ? "Attendance based role from tracked Warcraft Logs raids."
-        : "Assigned role from the Account Assignment table.",
+        : "Assigned role from Identity Management.",
     );
     renderProfileRoleBadge(player);
   }
@@ -696,6 +884,28 @@
     }
   }
 
+  async function renderPublicTbcBadgePanel(earnedIds) {
+    const ui = badgeCatalogUi();
+    if (!ui || !els.badgesHost) return;
+    try {
+      const res = await fetch("/api/badge-tooltips", { credentials: "include" });
+      if (!res.ok) return;
+      const payload = await res.json();
+      const categories = (Array.isArray(payload?.categories) ? payload.categories : []).filter(
+        (cat) => (cat.badges || []).length > 0
+      );
+      if (!categories.length) return;
+      els.badgesHost.innerHTML = ui.renderPhasedBadgePanel(categories, earnedIds, {
+        includeMeta: true,
+        panelClass: "profile-badges-phased",
+        title: "TBC Archive badges",
+      });
+      ui.wirePhaseTabs(els.badgesHost);
+    } catch {
+      /* keep the plain id list */
+    }
+  }
+
   async function loadBadges() {
     if (!els.badgesHost) return;
     const plb = window.plbEventsRoster;
@@ -754,7 +964,7 @@
         els.badgesHost.innerHTML = ui.renderPhasedBadgePanel(profileBadgePanelCategories, [...earnedIds], {
           includeMeta: true,
           panelClass: "profile-badges-phased",
-          title: "Badge collection",
+          title: "TBC Archive badges",
           lazyBadgeIds,
           recentBadgeIds: profileRecentBadgeIds,
         });
@@ -769,8 +979,8 @@
       // user's linked WoW characters so iron-attendance / parsing-ceiling /
       // most-deaths-last-6 / best-time-participant + the achievements scanned
       // by name (HoF, first clears) all light up — even when the server-side
-      // resolver missed them (e.g. linked names not present on the Account
-      // Assignment row, cold WCL cache, etc.).
+      // resolver missed them (e.g. linked names not present on the Identity
+      // Management row, cold WCL cache, etc.).
       if (lazyBadgeIds.length) {
         const wclWarmup =
           plb && typeof plb.loadWclAttendanceForEvents === "function"
@@ -807,7 +1017,7 @@
     if (!names.length) {
       // Even with no linked characters, drop the "resolving…" placeholders so
       // the meter doesn't sit stuck on "resolving…" forever for a brand-new
-      // user without an Account Assignment row.
+      // user without an Identity Management row.
       finalizeLazyBadgeCategoriesUI();
       return;
     }
@@ -1029,14 +1239,16 @@
     els.mainSaveBtn?.addEventListener("click", () => saveMainCharacter());
 
     els.foreverSearch?.addEventListener("input", () => renderForeverAvailable(foreverAvailableCache));
-    els.foreverAvailable?.addEventListener("click", (event) => {
+    const onForeverClaimClick = (event) => {
       const btn = event.target.closest("[data-forever-claim]");
       if (!btn) return;
       const role = btn.getAttribute("data-forever-claim") || "twink";
       const characterName = btn.getAttribute("data-character-name") || "";
       if (!characterName) return;
       claimForeverCharacter(characterName, role);
-    });
+    };
+    els.foreverAvailable?.addEventListener("click", onForeverClaimClick);
+    els.foreverSuggestions?.addEventListener("click", onForeverClaimClick);
     els.foreverMine?.addEventListener("click", (event) => {
       const btn = event.target.closest("[data-forever-action]");
       if (!btn) return;
@@ -1061,7 +1273,12 @@
       showLockedState();
       return;
     }
-    await Promise.all([loadProfile(), loadBadges(), loadForeverClaimsAvailable()]);
+    await Promise.all([
+      loadProfile(),
+      loadBadges(),
+      loadForeverClaimsAvailable(),
+      loadForeverAchievements(),
+    ]);
   }
 
   if (document.readyState === "loading") {

@@ -1,0 +1,200 @@
+[
+  {
+    "characterName": "Boozy Stonefist",
+    "userId": "257263038757863426",
+    "role": "main",
+    "displayName": "Boozy",
+    "avatar": "a_b348c508dc20749d147f5ef63b670df3",
+    "classId": "shaman",
+    "raceId": "dwarf",
+    "level": 60,
+    "match": "Discord nick is Boozy"
+  },
+  {
+    "characterName": "Hemaroc Aetherion",
+    "userId": "233968332422905856",
+    "role": "main",
+    "displayName": "Hemaroc",
+    "avatar": "",
+    "classId": "druid",
+    "raceId": "skyborne",
+    "level": 60,
+    "match": "Discord name is Hemaroc"
+  },
+  {
+    "characterName": "Hemaroc Amyr",
+    "userId": "233968332422905856",
+    "role": "twink",
+    "displayName": "Hemaroc",
+    "avatar": "",
+    "classId": "paladin",
+    "raceId": "human",
+    "level": 25,
+    "match": "Same Discord name as Hemaroc Aetherion"
+  },
+  {
+    "characterName": "Idokan Mindtwizzle",
+    "userId": "725050498528575500",
+    "role": "main",
+    "displayName": "Idokan",
+    "avatar": "dbf4026ace0762edae78445242696fb3",
+    "classId": "priest",
+    "raceId": "gnome",
+    "level": 60,
+    "match": "Discord name is Idokan"
+  },
+  {
+    "characterName": "Lucky Twist",
+    "userId": "181842307488808961",
+    "role": "main",
+    "displayName": "Lucky",
+    "avatar": "e0a3efb25024e63278bd44726265be6c",
+    "classId": "shaman",
+    "raceId": "dwarf",
+    "level": 60,
+    "match": "Discord name is Lucky"
+  },
+  {
+    "characterName": "Mockingbeard Fearsome",
+    "userId": "248041811841384448",
+    "role": "main",
+    "displayName": "Mockingbeard",
+    "avatar": "e895f2133473669dfcdaa424163ae34e",
+    "classId": "warlock",
+    "raceId": "human",
+    "level": 60,
+    "match": "Discord name is Mockingbeard"
+  },
+  {
+    "characterName": "Gary Mcstabby",
+    "userId": "696057387416682606",
+    "role": "main",
+    "displayName": "Garymcstabby",
+    "avatar": "",
+    "classId": "rogue",
+    "raceId": "gnome",
+    "level": 59,
+    "match": "Discord nick is Garymcstabby"
+  },
+  {
+    "characterName": "Molo Muckel",
+    "userId": "796367273316581406",
+    "role": "main",
+    "displayName": "molo",
+    "avatar": "44e8464bdef0115952005485f869a5e4",
+    "classId": "shaman",
+    "raceId": "dwarf",
+    "level": 53,
+    "match": "Discord name is molo"
+  },
+  {
+    "characterName": "Irion Valborn",
+    "userId": "471352094356668417",
+    "role": "main",
+    "displayName": "Irion",
+    "avatar": "759de5e692bdb9b5fcf277ba6c31d7f0",
+    "classId": "warrior",
+    "raceId": "human",
+    "level": 48,
+    "match": "Discord name is Irion"
+  },
+  {
+    "characterName": "Irion Wrathbringer",
+    "userId": "471352094356668417",
+    "role": "twink",
+    "displayName": "Irion",
+    "avatar": "759de5e692bdb9b5fcf277ba6c31d7f0",
+    "classId": "paladin",
+    "raceId": "human",
+    "level": 11,
+    "match": "Same Discord name as Irion Valborn"
+  },
+  {
+    "characterName": "Malle Jold",
+    "userId": "486913224336343043",
+    "role": "main",
+    "displayName": "Malle Jold",
+    "avatar": "6f35fb5c60dea14fdf2c549381e88c34",
+    "classId": "rogue",
+    "raceId": "gnome",
+    "level": 48,
+    "match": "Discord nick is Malle Jold"
+  },
+  {
+    "characterName": "Burnshady Dotzilla",
+    "userId": "710037769497608303",
+    "role": "main",
+    "displayName": "Burnshady",
+    "avatar": "f159f8705ac94176a425be274e0c1a33",
+    "classId": "warlock",
+    "raceId": "gnome",
+    "level": 22,
+    "match": "Discord name is Burnshady"
+  },
+  {
+    "characterName": "Toffi Thunderstorm",
+    "userId": "231939631929622530",
+    "role": "twink",
+    "displayName": "Toffiy",
+    "avatar": "9fae5c2dc31f2eb7de902f60b025354e",
+    "classId": "shaman",
+    "raceId": "dwarf",
+    "level": 19,
+    "match": "Same Discord user as Toffi Lightforge"
+  },
+  {
+    "characterName": "Vijkhal Aegwyn",
+    "userId": "693169533308895282",
+    "role": "main",
+    "displayName": "Vijkhal",
+    "avatar": "",
+    "classId": "mage",
+    "raceId": "human",
+    "level": 7,
+    "match": "Discord name is Vijkhal"
+  },
+  {
+    "characterName": "Ashveiled Bank",
+    "userId": "263613879257399304",
+    "role": "twink",
+    "displayName": "Ashveiled",
+    "avatar": "",
+    "classId": "priest",
+    "raceId": "human",
+    "level": 1,
+    "match": "Discord name is Ashveiled, same user as Duke Ashveiled"
+  },
+  {
+    "characterName": "Contessa Ashveiled",
+    "userId": "263613879257399304",
+    "role": "twink",
+    "displayName": "Ashveiled",
+    "avatar": "",
+    "classId": "priest",
+    "raceId": "human",
+    "level": 10,
+    "match": "Ashveiled surname, same user as Duke Ashveiled"
+  },
+  {
+    "characterName": "Sativa Psychotica",
+    "userId": "648969752810618910",
+    "role": "twink",
+    "displayName": "Glutelf",
+    "avatar": "122d1f7ab033d0629a0311fb82395e1b",
+    "classId": "priest",
+    "raceId": "nightelf",
+    "level": 45,
+    "match": "Same given name as Sativa Everhigh"
+  },
+  {
+    "characterName": "Wilma Lootên",
+    "userId": "217368200633909258",
+    "role": "main",
+    "displayName": "Wilma",
+    "avatar": "0e77f25300ac53378d5e9a144e04805d",
+    "classId": "rogue",
+    "raceId": "nightelf",
+    "level": 41,
+    "match": "Known Discord profile Wilma"
+  }
+]
