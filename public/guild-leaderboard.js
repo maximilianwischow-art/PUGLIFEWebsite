@@ -404,7 +404,7 @@
     const rows = filteredMembers();
     el.table.hidden = false;
     if (!rows.length) {
-      el.body.innerHTML = `<tr><td colspan="9" class="glb-empty">No members match these filters.</td></tr>`;
+      el.body.innerHTML = `<tr><td colspan="10" class="glb-empty">No members match these filters.</td></tr>`;
       return;
     }
     el.body.innerHTML = rows
@@ -430,6 +430,7 @@
               <span class="glb-char-sub">rank ${escapeHtml(m.rank ?? "—")}</span>
             </div>
           </td>
+          <td class="glb-col-level"><span class="glb-level">${escapeHtml(m.raidNights || 0)}</span></td>
           <td>${discordCell(m)}</td>
         </tr>`;
       })
@@ -966,7 +967,7 @@
           state.sortDir = state.sortDir === "asc" ? "desc" : "asc";
         } else {
           state.sortKey = key;
-          state.sortDir = key === "level" || key === "rank" ? "desc" : "asc";
+          state.sortDir = key === "level" || key === "rank" || key === "raidNights" ? "desc" : "asc";
         }
         renderSortButtons();
         renderTable();

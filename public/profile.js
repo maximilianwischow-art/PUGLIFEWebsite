@@ -52,7 +52,7 @@
 
   const FOREVER_ACHIEVEMENTS_ME_URL = "/api/wow-forever/achievements/me";
   const FOREVER_FRAME_ICON = (id) =>
-    `/images/wow-forever/frame-${encodeURIComponent(id || "initiate")}.svg`;
+    `/images/wow-forever/frame-${encodeURIComponent(id || "initiate")}.png`;
   const AVAILABLE_LIST_LIMIT = 200;
 
   const publicUserId = String(new URLSearchParams(window.location.search).get("user") || "").trim();
@@ -262,7 +262,7 @@
     const earnedCount = badges.filter((b) => b.earned).length;
     const frameHtml = frame
       ? `<div class="profile-forever-frame-summary">
-          <img src="${escapeHtml(FOREVER_FRAME_ICON(frame.frameId))}" alt="" width="28" height="28" decoding="async" />
+          <img src="${escapeHtml(FOREVER_FRAME_ICON(frame.frameId))}" alt="" width="40" height="40" decoding="async" />
           <span>${escapeHtml(frame.frameLabel)} · ${earnedCount}/${badges.length} earned</span>
         </div>`
       : `<p class="subtle">${earnedCount}/${badges.length} Forever achievements earned</p>`;

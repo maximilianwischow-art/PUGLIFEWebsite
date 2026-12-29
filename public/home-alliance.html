@@ -24,7 +24,7 @@
     />
     <link rel="stylesheet" href="/styles.min.css?v=20261116plb-alliance-home-v1" />
     <link rel="stylesheet" href="/wow-forever-squad.css?v=20261208plb-campaign-v3" />
-    <link rel="stylesheet" href="/home-alliance.css?v=20261208plb-campaign-v3" />
+    <link rel="stylesheet" href="/home-alliance.css?v=20261229plb-raid-brackets-v1" />
   </head>
   <body class="wf-alliance ha-home">
     <div class="app-wrap">
@@ -63,7 +63,7 @@
           <h1 id="ha-title" class="ha-title">&lt;Bulwark&gt;</h1>
           <p class="ha-kicker">Forever EU Normal</p>
           <p class="ha-lede">
-            Alliance chapter two — walk through the Gates of Stormwind, climb the guild board, and advance Bulwark’s Forever campaign together.
+            Alliance chapter three — the raid horn sounds. Climb the guild board, log the nights, and advance Bulwark’s Forever campaign together.
           </p>
           <div class="ha-actions">
             <a class="ha-cta ha-cta--gold" href="/guild-leaderboard">Guild Leaderboard</a>
@@ -72,6 +72,22 @@
         </div>
       </main>
 
+      <section class="ha-raid" id="raid-night" aria-labelledby="ha-raid-title" aria-busy="true" data-state="loading">
+        <div class="ha-raid-inner">
+          <div class="ha-raid-head">
+            <div>
+              <p class="ha-progress-kicker">Raid nights</p>
+              <h2 id="ha-raid-title" class="ha-raid-title" data-raid="title">Reading the raid ledger…</h2>
+              <p class="ha-raid-lede" data-raid="lede"></p>
+            </div>
+            <a class="ha-cta" data-raid="wcl-link" href="https://forever.warcraftlogs.com/guild/eu/normal/bulwark" target="_blank" rel="noopener noreferrer">Warcraft Logs</a>
+          </div>
+          <p class="ha-raid-wcl" data-raid="wcl"></p>
+          <div class="ha-raid-brackets" data-raid="brackets"></div>
+          <ul class="ha-raid-upcoming" data-raid="upcoming"></ul>
+        </div>
+      </section>
+
       <section class="ha-progress" id="guild-progress" aria-labelledby="ha-progress-title" aria-busy="true" data-state="loading">
         <div class="ha-progress-inner">
           <div class="ha-progress-grid">
@@ -79,7 +95,7 @@
               <p class="ha-progress-kicker">Guild campaign</p>
               <div class="ha-tier-head">
                 <span class="ha-tier-crest" data-gp="crestwrap" aria-hidden="true" hidden>
-                  <img data-gp="crest" src="/images/wow-forever/frame-proven.svg" alt="" width="120" height="120" decoding="async" />
+                  <img data-gp="crest" src="/images/wow-forever/frame-proven.png" alt="" width="120" height="120" decoding="async" />
                   <span class="ha-tier-crest-numeral" data-gp="numeral"></span>
                 </span>
                 <div>
@@ -130,7 +146,7 @@
       </footer>
     </div>
 
-    <script defer src="/home-alliance.js?v=20261208plb-campaign-v3"></script>
+    <script defer src="/home-alliance.js?v=20261229plb-frame-mains-v1"></script>
     <script defer src="/auth-ui.js?v=20261208plb-ia-nav-v1"></script>
   </body>
 </html>

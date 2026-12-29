@@ -119,10 +119,9 @@
       (currentFull && currentFull.motto) ||
       (current ? "" : "Complete the first guild challenges to raise the banner.");
 
-    var unlocked = tiers.filter(function (t) {
+    var unlocked = current ? num(current.index) : tiers.filter(function (t) {
       return t.unlocked;
     }).length;
-    if (!tiers.length && current) unlocked = num(current.index);
     var segs = "";
     for (var i = 1; i <= maxTier; i++) {
       segs += '<span class="' + (i <= unlocked ? "is-on" : "") + '"></span>';
@@ -140,7 +139,7 @@
       nextEl.innerHTML =
         "Next: <strong>" +
         esc(tierName(next)) +
-        "</strong> \u2014 story tease until raid / PvP tracking goes live.";
+        "</strong> \u2014 the next chapter of the campaign.";
     } else {
       nextEl.innerHTML =
         "Next: <strong>" +
@@ -153,7 +152,13 @@
         (num(next.total) === 1 ? "" : "s");
     }
 
-    renderChallenges(nextFull, !next);
+    var currentOpen =
+      currentFull &&
+      Array.isArray(currentFull.challenges) &&
+      currentFull.challenges.some(function (c) {
+        return !c.done;
+      });
+    renderChallenges(currentOpen ? currentFull : nextFull, !next && !currentOpen);
   }
 
   function renderChallenges(tier, allDone) {
@@ -178,7 +183,7 @@
     title.textContent = "Phase " + roman(tier.index) + " — do this";
     list.innerHTML = tier.challenges
       .map(function (c) {
-        var current = num(c.current);
+        var current = c.done ? Math.max(num(c.current), num(c.target)) : num(c.current);
         var target = num(c.target);
         var pct = target > 0 ? Math.min(100, Math.round((current / target) * 100)) : c.done ? 100 : 0;
         var labelId = "ha-ch-" + esc(c.id || Math.random().toString(36).slice(2));
@@ -254,7 +259,7 @@
     }
     el.innerHTML = rows
       .map(function (p) {
-        var name = p.displayName || p.characterName || "Member";
+        var name = p.characterName || p.displayName || "Member";
         var initial = esc(String(name).trim().charAt(0).toUpperCase() || "?");
         var avatar = /^https:\/\//.test(String(p.avatarUrl || ""))
           ? '<img class="ha-avatar" src="' + esc(p.avatarUrl) + '" alt="" width="36" height="36" loading="lazy" />'
@@ -281,9 +286,6 @@
           '<span class="ha-achiever-name">' +
           esc(name) +
           "</span>" +
-          (p.characterName && p.characterName !== name
-            ? '<span class="ha-achiever-char">' + esc(p.characterName) + "</span>"
-            : "") +
           (meta ? '<span class="ha-achiever-meta">' + esc(meta) + "</span>" : "") +
           "</span></a></li>"
         );
@@ -343,6 +345,8 @@
     fillBars();
   }
 
+  loadRaidNight();
+
   fetch(ENDPOINT, { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then(function (res) {
       if (!res.ok) throw new Error("HTTP " + res.status);
@@ -355,4 +359,241 @@
     .catch(function () {
       hide();
     });
+
+  function raid$(name) {
+    var section = document.getElementById("raid-night");
+    return section ? section.querySelector('[data-raid="' + name + '"]') : null;
+  }
+
+  function fmtWhen(ms) {
+    var t = Number(ms) || 0;
+    if (!t) return "";
+    try {
+      return new Date(t).toLocaleString("en-GB", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+    } catch (e) {
+      return "";
+    }
+  }
+
+  var RAID_BRACKETS = [
+    { id: "ten", label: "10-man" },
+    { id: "twenty", label: "20-man" },
+    { id: "onyxia", label: "Onyxia" },
+  ];
+
+  function classSlug(className) {
+    return String(className || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z]/g, "");
+  }
+
+  function parseTier(value) {
+    var n = Number(value);
+    if (!isFinite(n)) return "0";
+    if (n >= 100) return "100";
+    if (n >= 99) return "99";
+    if (n >= 95) return "95";
+    if (n >= 75) return "75";
+    if (n >= 50) return "50";
+    if (n >= 25) return "25";
+    return "0";
+  }
+
+  function bracketFactLines(bracket) {
+    var lines = [];
+    if (bracket && bracket.bestParse) {
+      lines.push(
+        "Highest parse · " +
+          bracket.bestParse.name +
+          " · " +
+          Math.round(bracket.bestParse.value) +
+          (bracket.bestParse.boss ? " on " + bracket.bestParse.boss : "")
+      );
+    }
+    if (bracket && bracket.mostDeaths && bracket.mostDeaths.deaths > 0) {
+      lines.push("Most deaths · " + bracket.mostDeaths.name + " · " + bracket.mostDeaths.deaths);
+    }
+    if (bracket && bracket.latestKill) {
+      lines.push(
+        "Latest kill · " +
+          (bracket.latestKill.boss || "Boss") +
+          (bracket.latestKill.zoneName ? " · " + bracket.latestKill.zoneName : "")
+      );
+    }
+    if (bracket && bracket.fastestKill) {
+      var secs = Math.round((bracket.fastestKill.durationMs || 0) / 1000);
+      lines.push(
+        "Fastest kill · " +
+          (bracket.fastestKill.boss || "Boss") +
+          " · " +
+          Math.floor(secs / 60) +
+          ":" +
+          String(secs % 60).padStart(2, "0")
+      );
+    }
+    return lines;
+  }
+
+  function renderRaidBrackets(facts) {
+    var brackets = facts && facts.brackets ? facts.brackets : {};
+    return RAID_BRACKETS.map(function (meta) {
+      var bracket = brackets[meta.id] || {};
+      var parses = Array.isArray(bracket.playerParses) ? bracket.playerParses : [];
+      var reports = Array.isArray(bracket.reports) ? bracket.reports : [];
+      var stats = [
+        ["Logs", bracket.reportCount || 0],
+        ["Boss kills", bracket.bossKillCount || 0],
+        ["Raiders logged", bracket.uniqueRaiderCount || 0],
+        ["Best parse", bracket.bestParse ? Math.round(bracket.bestParse.value) : "—"],
+      ];
+      var factRows = bracketFactLines(bracket);
+      return (
+        '<section class="ha-raid-bracket" aria-label="' +
+        esc(meta.label) +
+        '">' +
+        "<h3>" +
+        esc(meta.label) +
+        "</h3>" +
+        (bracket.reportCount
+          ? '<dl class="ha-stats ha-raid-stats">' +
+            stats
+              .map(function (it) {
+                var value = typeof it[1] === "number" ? fmt(it[1]) : esc(it[1]);
+                return '<div class="ha-stat"><dt>' + esc(it[0]) + "</dt><dd>" + value + "</dd></div>";
+              })
+              .join("") +
+            "</dl>" +
+            (factRows.length
+              ? '<ul class="ha-raid-facts">' +
+                factRows
+                  .map(function (line) {
+                    return "<li>" + esc(line) + "</li>";
+                  })
+                  .join("") +
+                "</ul>"
+              : "") +
+            (reports.length
+              ? '<ul class="ha-raid-facts">' +
+                reports
+                  .slice(0, 4)
+                  .map(function (row) {
+                    var label = esc(row.title || row.zoneName || "Raid log");
+                    var href = row.url ? esc(row.url) : "";
+                    return (
+                      "<li>" +
+                      (href
+                        ? '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + "</a>"
+                        : label) +
+                      (row.bossKills ? " · " + esc(row.bossKills) + " kills" : "") +
+                      "</li>"
+                    );
+                  })
+                  .join("") +
+                "</ul>"
+              : "") +
+            (parses.length
+              ? '<ul class="ha-raid-parses">' +
+                parses
+                  .map(function (row) {
+                    var slug = classSlug(row.className);
+                    return (
+                      "<li><span><span class=\"ha-raid-name" +
+                      (slug ? " class-" + slug : "") +
+                      '">' +
+                      esc(row.name) +
+                      '</span><span class="ha-raid-parse-meta">' +
+                      esc(row.boss || row.metric || "") +
+                      '</span></span><span class="ha-raid-parse parse-' +
+                      parseTier(row.value) +
+                      '">' +
+                      esc(Math.round(row.value)) +
+                      "</span></li>"
+                    );
+                  })
+                  .join("") +
+                "</ul>"
+              : '<p class="ha-raid-empty">No parses logged for this bracket yet.</p>')
+          : '<p class="ha-raid-empty">No ' + esc(meta.label) + " logs yet.</p>") +
+        "</section>"
+      );
+    }).join("");
+  }
+
+  function loadRaidNight() {
+    var section = document.getElementById("raid-night");
+    if (!section) return;
+    fetch("/api/wow-forever/raid-night", { credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (!data || data.ok === false) throw new Error("bad payload");
+        var last = data.lastNight;
+        var title = raid$("title");
+        var lede = raid$("lede");
+        var wcl = raid$("wcl");
+        var bracketsEl = raid$("brackets");
+        var upcoming = raid$("upcoming");
+        var facts = data.wcl && data.wcl.facts ? data.wcl.facts : null;
+        if (title) {
+          title.textContent = facts ? "Raid logs by size" : last ? last.title : "No Forever raid nights yet";
+        }
+        if (lede) {
+          lede.textContent = facts
+            ? "10-man, 20-man, and Onyxia stay separate. Each name shows that player’s highest parse."
+            : last
+              ? (last.upcoming ? "Upcoming · " : "Last night · ") + fmtWhen(last.startTime)
+              : "Raid logs will land here after the next Forever night.";
+        }
+        if (wcl) {
+          if (data.wcl && data.wcl.ok && facts) {
+            wcl.classList.remove("is-warn");
+            wcl.textContent = "Facts from Bulwark’s Forever Warcraft Logs.";
+          } else if (data.wcl && data.wcl.needsOptIn) {
+            wcl.classList.add("is-warn");
+            wcl.textContent = "Warcraft Logs Forever still needs API access enabled before parses and kills can land here.";
+          } else {
+            wcl.classList.add("is-warn");
+            wcl.textContent = (data.wcl && data.wcl.error) || "Raid log facts will refresh shortly.";
+          }
+        }
+        if (bracketsEl) {
+          bracketsEl.innerHTML = renderRaidBrackets(facts);
+        }
+        if (upcoming) {
+          var next = Array.isArray(data.upcoming) ? data.upcoming : [];
+          upcoming.innerHTML = next.length
+            ? next
+                .map(function (night) {
+                  return (
+                    "<li><span class=\"ha-raid-name\">" +
+                    esc(night.title) +
+                    '</span><span class="ha-raid-meta">' +
+                    esc(fmtWhen(night.startTime)) +
+                    "</span></li>"
+                  );
+                })
+                .join("")
+            : "";
+        }
+        section.setAttribute("data-state", "ready");
+        section.removeAttribute("aria-busy");
+      })
+      .catch(function () {
+        var title = raid$("title");
+        var lede = raid$("lede");
+        if (title) title.textContent = "Raid nights unavailable";
+        if (lede) lede.textContent = "Could not read Raid Helper nights right now.";
+        section.setAttribute("data-state", "error");
+        section.removeAttribute("aria-busy");
+      });
+  }
 })();

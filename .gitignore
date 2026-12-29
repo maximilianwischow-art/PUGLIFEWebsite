@@ -12,6 +12,8 @@ data/*.sqlite-shm
 
 # Auto-generated runtime caches — populated on the server, never hand-edited.
 data/discord-id-rh-name-cache.json
+data/forever-wcl-raid-cache.json
+data/forever-wcl-raid-cache.json.tmp
 
 # User-uploaded profile pictures live on the deploy disk, not in git.
 data/profile-pictures/

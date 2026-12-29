@@ -167,6 +167,178 @@ body.ha-home .app-wrap {
   margin-top: auto;
 }
 
+/* Raid night band */
+
+.ha-raid {
+  position: relative;
+  z-index: 2;
+  background: linear-gradient(180deg, #0b1a2e 0%, #071525 100%);
+  border-top: 1px solid var(--gold-border, rgba(232, 198, 117, 0.34));
+  color: var(--text-primary, #f3eee4);
+  font-family: var(--font-ui, "Nunito", sans-serif);
+}
+
+.ha-raid[hidden] {
+  display: none;
+}
+
+.ha-raid-inner {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 1.75rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.ha-raid-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-end;
+}
+
+.ha-raid-title {
+  margin: 0;
+  font-family: var(--font-display, "Cinzel", serif);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  letter-spacing: 0.02em;
+}
+
+.ha-raid-lede,
+.ha-raid-wcl {
+  margin: 0.35rem 0 0;
+  color: var(--text-secondary, #c9d4e8);
+  line-height: 1.45;
+}
+
+.ha-raid-wcl.is-warn {
+  color: #fde68a;
+}
+
+.ha-raid-roster,
+.ha-raid-upcoming,
+.ha-raid-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ha-raid-facts {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.ha-raid-facts li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(232, 198, 117, 0.12);
+  color: var(--text-secondary, #c9d4e8);
+}
+
+.ha-raid-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 0.45rem 0.85rem;
+}
+
+.ha-raid-roster li,
+.ha-raid-upcoming li {
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(232, 198, 117, 0.12);
+}
+
+.ha-raid-name {
+  font-weight: 700;
+}
+
+.ha-raid-meta {
+  display: block;
+  font-size: 0.78rem;
+  color: rgba(174, 185, 197, 0.95);
+}
+
+.ha-raid-upcoming {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.ha-raid-brackets {
+  display: grid;
+  gap: 1.15rem;
+}
+
+.ha-raid-bracket {
+  padding: 0.9rem 0 0.2rem;
+  border-top: 1px solid rgba(232, 198, 117, 0.18);
+}
+
+.ha-raid-bracket h3 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display, "Cinzel", serif);
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+
+.ha-raid-parses {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.35rem 1rem;
+}
+
+.ha-raid-parses li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(232, 198, 117, 0.12);
+}
+
+.ha-raid-parse {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.ha-raid-parse-meta {
+  display: block;
+  font-size: 0.75rem;
+  color: rgba(174, 185, 197, 0.95);
+}
+
+.ha-raid-empty {
+  margin: 0;
+  color: var(--text-secondary, #c9d4e8);
+}
+
+.ha-raid-name.class-warrior,
+.ha-raid-parses .class-warrior { color: #c79c6e; }
+.ha-raid-name.class-paladin,
+.ha-raid-parses .class-paladin { color: #f58cba; }
+.ha-raid-name.class-hunter,
+.ha-raid-parses .class-hunter { color: #abd473; }
+.ha-raid-name.class-rogue,
+.ha-raid-parses .class-rogue { color: #fff569; }
+.ha-raid-name.class-priest,
+.ha-raid-parses .class-priest { color: #ffffff; }
+.ha-raid-name.class-shaman,
+.ha-raid-parses .class-shaman { color: #0070dd; }
+.ha-raid-name.class-mage,
+.ha-raid-parses .class-mage { color: #69ccf0; }
+.ha-raid-name.class-warlock,
+.ha-raid-parses .class-warlock { color: #9482c9; }
+.ha-raid-name.class-druid,
+.ha-raid-parses .class-druid { color: #ff7d0a; }
+
+.ha-raid-parse.parse-100 { color: #e5cc80; }
+.ha-raid-parse.parse-99 { color: #e268a8; }
+.ha-raid-parse.parse-95 { color: #ff8000; }
+.ha-raid-parse.parse-75 { color: #a335ee; }
+.ha-raid-parse.parse-50 { color: #0070ff; }
+.ha-raid-parse.parse-25 { color: #1eff00; }
+.ha-raid-parse.parse-0 { color: #9d9d9d; }
+
 /* Guild progress band */
 
 .ha-progress {

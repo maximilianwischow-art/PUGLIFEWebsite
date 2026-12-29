@@ -5,7 +5,7 @@
   const GUILD_PROGRESS_URL = "/api/wow-forever/guild-progress";
   const TIERS_HASH = "#guild-challenges";
   const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"];
-  const FRAME_ICON = (id) => `/images/wow-forever/frame-${encodeURIComponent(id || "initiate")}.svg`;
+  const FRAME_ICON = (id) => `/images/wow-forever/frame-${encodeURIComponent(id || "initiate")}.png`;
 
   const el = {
     guest: document.getElementById("faGuest"),
@@ -15,6 +15,8 @@
     badgeGrid: document.getElementById("faBadgeGrid"),
     guild: document.getElementById("faGuild"),
     guildStatus: document.getElementById("faGuildStatus"),
+    raid: document.getElementById("faRaid"),
+    raidStatus: document.getElementById("faRaidStatus"),
     tiers: document.getElementById("faTiers"),
     tiersStatus: document.getElementById("faTiersStatus"),
   };
@@ -136,6 +138,7 @@
           discordUserId: String(row.discordUserId || row.userId || row.discordId || "").trim(),
           displayName: displayName || characterName,
           characterName,
+          className: String(row.className || "").trim(),
           avatarUrl: String(row.avatarUrl || "").trim(),
           achievementCount: frame.achievementCount,
           frameTier: frame.frameTier,
@@ -147,7 +150,9 @@
       .sort(
         (a, b) =>
           b.achievementCount - a.achievementCount ||
-          a.displayName.localeCompare(b.displayName, undefined, { sensitivity: "base" })
+          (a.characterName || a.displayName).localeCompare(b.characterName || b.displayName, undefined, {
+            sensitivity: "base",
+          })
       );
   }
 
@@ -157,7 +162,7 @@
     const label = frame.frameLabel || "Initiate";
     el.frameSummary.innerHTML = `
       <span class="fa-frame-chip is-tier-${escapeHtml(String(frame.frameTier || 1))}">
-        <img src="${escapeHtml(FRAME_ICON(frame.frameId))}" alt="" width="28" height="28" decoding="async" />
+        <img src="${escapeHtml(FRAME_ICON(frame.frameId))}" alt="" width="36" height="36" decoding="async" />
         ${escapeHtml(label)}
       </span>
       <p class="fa-frame-count">${count} Forever achievement${count === 1 ? "" : "s"}</p>
@@ -196,26 +201,25 @@
         const avatar = m.avatarUrl
           ? `<img class="fa-guild-avatar" src="${escapeHtml(m.avatarUrl)}" alt="" width="28" height="28" loading="lazy" decoding="async" />`
           : `<span class="fa-guild-avatar is-empty" aria-hidden="true"></span>`;
-        const charLine = m.characterName
-          ? `<span class="fa-guild-char">${escapeHtml(m.characterName)}</span>`
-          : "";
+        const mainName = m.characterName || m.displayName;
+        const classSlug = String(m.className || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z]/g, "");
         return `
           <tr>
             <td class="fa-guild-rank">${index + 1}</td>
             <td>
               <span class="fa-guild-member">
                 ${avatar}
-                <span>
-                  <span class="fa-guild-name">${escapeHtml(m.displayName)}</span>
-                  ${charLine ? `<br />${charLine}` : ""}
-                </span>
+                <span class="fa-guild-name${classSlug ? ` class-${classSlug}` : ""}">${escapeHtml(mainName)}</span>
               </span>
             </td>
             <td class="fa-guild-count">${m.achievementCount}</td>
             <td>
-              <span class="fa-guild-frame">
-                <img src="${escapeHtml(FRAME_ICON(m.frameId))}" alt="" width="22" height="22" loading="lazy" decoding="async" />
-                ${escapeHtml(m.frameLabel)}
+              <span class="fa-guild-frame" title="${escapeHtml(m.frameLabel)}">
+                <img src="${escapeHtml(FRAME_ICON(m.frameId))}" alt="" width="40" height="40" loading="lazy" decoding="async" />
+                <span class="fa-guild-frame-label">${escapeHtml(m.frameLabel)}</span>
               </span>
             </td>
           </tr>
@@ -230,7 +234,7 @@
             <tr>
               <th scope="col">#</th>
               <th scope="col">Member</th>
-              <th scope="col">Achievements</th>
+              <th scope="col"><span class="fa-guild-count-full">Achievements</span><span class="fa-guild-count-short">Badges</span></th>
               <th scope="col">Frame</th>
             </tr>
           </thead>
@@ -266,8 +270,10 @@
         const challenges = (Array.isArray(t.challenges) ? t.challenges : [])
           .filter((c) => c && typeof c === "object")
           .map((c) => {
-            const current = Math.max(0, Number(c.current) || 0);
             const target = Math.max(0, Number(c.target) || 0);
+            const rawCurrent = Math.max(0, Number(c.current) || 0);
+            const done = Boolean(c.done) || (target > 0 && rawCurrent >= target);
+            const current = done ? Math.max(rawCurrent, target) : rawCurrent;
             return {
               id: String(c.id || ""),
               label: String(c.label || c.id || "Challenge"),
@@ -276,7 +282,7 @@
               icon: safeIcon(c.icon),
               current,
               target,
-              done: Boolean(c.done) || (target > 0 && current >= target),
+              done,
               completedAt: c.completedAt || null,
             };
           });
@@ -349,7 +355,7 @@
         } else if (t.tease) {
           state = "is-locked is-tease";
           pill = "Coming later";
-        } else if (t === nextTier) {
+        } else if (t === nextTier || (!t.unlocked && total && doneCount < total)) {
           state = "is-next";
           pill = `In progress · ${doneCount} of ${total}`;
         } else {
@@ -496,7 +502,156 @@
     }
   }
 
+  const RAID_BRACKETS = [
+    { id: "ten", label: "10-man" },
+    { id: "twenty", label: "20-man" },
+    { id: "onyxia", label: "Onyxia" },
+  ];
+
+  function classSlug(className) {
+    return String(className || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z]/g, "");
+  }
+
+  function parseTier(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return "0";
+    if (n >= 100) return "100";
+    if (n >= 99) return "99";
+    if (n >= 95) return "95";
+    if (n >= 75) return "75";
+    if (n >= 50) return "50";
+    if (n >= 25) return "25";
+    return "0";
+  }
+
+  function bracketFactLines(bracket) {
+    const lines = [];
+    if (bracket?.bestParse) {
+      lines.push(
+        `Highest parse · ${bracket.bestParse.name} · ${Math.round(bracket.bestParse.value)}${
+          bracket.bestParse.boss ? ` on ${bracket.bestParse.boss}` : ""
+        }`
+      );
+    }
+    if (bracket?.mostDeaths && bracket.mostDeaths.deaths > 0) {
+      lines.push(`Most deaths · ${bracket.mostDeaths.name} · ${bracket.mostDeaths.deaths}`);
+    }
+    if (bracket?.latestKill) {
+      lines.push(
+        `Latest kill · ${bracket.latestKill.boss || "Boss"}${
+          bracket.latestKill.zoneName ? ` · ${bracket.latestKill.zoneName}` : ""
+        }`
+      );
+    }
+    if (bracket?.fastestKill) {
+      const secs = Math.round((bracket.fastestKill.durationMs || 0) / 1000);
+      lines.push(
+        `Fastest kill · ${bracket.fastestKill.boss || "Boss"} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
+      );
+    }
+    return lines;
+  }
+
+  function renderRaidBrackets(facts) {
+    const brackets = facts?.brackets || {};
+    return `<div class="fa-raid-brackets">${RAID_BRACKETS.map((meta) => {
+      const bracket = brackets[meta.id] || {};
+      const parses = Array.isArray(bracket.playerParses) ? bracket.playerParses : [];
+      const reports = Array.isArray(bracket.reports) ? bracket.reports : [];
+      if (!bracket.reportCount) {
+        return `<section class="fa-raid-bracket"><h4>${escapeHtml(meta.label)}</h4><p class="fa-raid-empty">No ${escapeHtml(
+          meta.label
+        )} logs yet.</p></section>`;
+      }
+      const factRows = bracketFactLines(bracket);
+      return `<section class="fa-raid-bracket">
+        <h4>${escapeHtml(meta.label)}</h4>
+        <dl class="fa-raid-stats">
+          <div><dt>Logs</dt><dd>${Number(bracket.reportCount) || 0}</dd></div>
+          <div><dt>Boss kills</dt><dd>${Number(bracket.bossKillCount) || 0}</dd></div>
+          <div><dt>Raiders logged</dt><dd>${Number(bracket.uniqueRaiderCount) || 0}</dd></div>
+          <div><dt>Best parse</dt><dd>${bracket.bestParse ? Math.round(bracket.bestParse.value) : "—"}</dd></div>
+        </dl>
+        ${
+          factRows.length
+            ? `<ul class="fa-raid-facts">${factRows.map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>`
+            : ""
+        }
+        ${
+          reports.length
+            ? `<ul class="fa-raid-nights">${reports
+                .slice(0, 6)
+                .map((row) => {
+                  const when = row.startTime
+                    ? new Date(row.startTime).toLocaleString("en-GB", {
+                        weekday: "short",
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "";
+                  const href = row.url ? escapeHtml(row.url) : "";
+                  const label = escapeHtml(row.title || row.zoneName || "Raid log");
+                  return `<li>${
+                    href
+                      ? `<a href="${href}" target="_blank" rel="noopener noreferrer">${label}</a>`
+                      : `<strong>${label}</strong>`
+                  } · ${escapeHtml(when)}${row.bossKills ? ` · ${Number(row.bossKills)} kills` : ""}</li>`;
+                })
+                .join("")}</ul>`
+            : ""
+        }
+        ${
+          parses.length
+            ? `<ul class="fa-raid-parses">${parses
+                .map((row) => {
+                  const slug = classSlug(row.className);
+                  return `<li><span><span class="${slug ? `class-${slug}` : ""}">${escapeHtml(row.name)}</span><span class="fa-raid-parse-meta">${escapeHtml(
+                    row.boss || row.metric || ""
+                  )}</span></span><span class="fa-raid-parse parse-${parseTier(row.value)}">${Math.round(
+                    Number(row.value) || 0
+                  )}</span></li>`;
+                })
+                .join("")}</ul>`
+            : `<p class="fa-raid-empty">No parses logged for this bracket yet.</p>`
+        }
+      </section>`;
+    }).join("")}</div>`;
+  }
+
+  async function loadRaid() {
+    if (!el.raid) return;
+    setStatus(el.raidStatus, "Loading raid nights…");
+    try {
+      const { res, body } = await fetchJson("/api/wow-forever/raid-night");
+      if (!res.ok || body?.ok === false) {
+        el.raid.innerHTML = `<p class="fa-error">${escapeHtml(body?.error || "Could not load raid nights.")}</p>`;
+        setStatus(el.raidStatus, "");
+        return;
+      }
+      const facts = body.wcl?.facts || null;
+      const wclNote = body.wcl?.needsOptIn
+        ? "Warcraft Logs Forever needs the API key opted into Use New Limits before kills and parses show here."
+        : body.wcl?.ok
+          ? ""
+          : body.wcl?.error || "Raid log facts will refresh shortly.";
+      el.raid.innerHTML = `
+        ${wclNote ? `<p class="fa-raid-note is-warn">${escapeHtml(wclNote)}</p>` : ""}
+        ${facts ? renderRaidBrackets(facts) : `<p class="fa-raid-empty">No Forever logs yet.</p>`}
+      `;
+      setStatus(el.raidStatus, facts ? `${facts.reportCount || 0} Forever logs` : "No Forever logs yet");
+    } catch {
+      el.raid.innerHTML = `<p class="fa-error">Could not load raid nights.</p>`;
+      setStatus(el.raidStatus, "");
+    }
+  }
+
   loadGuildTiers();
   loadMine();
+  loadRaid();
   loadGuild();
 })();

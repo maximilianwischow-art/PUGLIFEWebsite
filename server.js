@@ -372,6 +372,7 @@ import {
   normalizeForeverGuildSticky,
   FOREVER_CAMPAIGN_ID,
 } from "./lib/forever-guild-challenges.mjs";
+import { buildForeverRaidNightSnapshot, countForeverLoggedRaidNights } from "./lib/forever-raid-night.mjs";
 
 /**
  * Phase 4 cutover flag. When set, `/api/profile/me/badges` reads from the
@@ -455,7 +456,7 @@ const __dirname = path.dirname(__filename);
 const publicDir = path.join(__dirname, "public");
 
 /** Bumped each release; exposed on `/api/health` so production deploys are easy to verify. */
-const API_BUILD_ID = "20261208plb-forever-links-v2";
+const API_BUILD_ID = "20261229plb-frame-mains-v2";
 
 function htmlWithApiBuildAssetVersions(html, assetPaths = []) {
   let out = String(html || "");
@@ -906,6 +907,9 @@ let cachedBlizzardTokenExpiresAt = 0;
 /** Cached Forever guild roster payload from Blizzard (raw guild + members, pre Discord link). */
 let cachedForeverGuildRoster = null;
 let cachedForeverGuildRosterExpiresAt = 0;
+let cachedForeverRaidNight = null;
+let cachedForeverRaidNightExpiresAt = 0;
+let cachedForeverRaidNightInflight = null;
 const DISCORD_API_BASE = "https://discord.com/api/v10";
 const discordClientId = process.env.DISCORD_CLIENT_ID?.trim() || "";
 const discordClientSecret = process.env.DISCORD_CLIENT_SECRET?.trim() || "";
@@ -17158,6 +17162,16 @@ app.get("/api/wow-forever/guild-leaderboard", async (req, res) => {
     }
     const linkedCount = members.filter((m) => m.discordLinked).length;
     const profileCount = members.filter((m) => m.discordProfileExists).length;
+    try {
+      const raid = await getCachedForeverRaidNight();
+      const counts = raid?.raidsByNameKey || {};
+      for (const member of members) {
+        member.raidNights = Number(counts[member.nameKey] || 0);
+      }
+    } catch (error) {
+      console.warn("[forever-raid-night] leaderboard attach failed:", error?.message || error);
+      for (const member of members) member.raidNights = Number(member.raidNights) || 0;
+    }
     const stats = wowForeverBuildGuildLeaderboardStats(members, { linkedCount, profileCount });
     return res.json({
       ok: true,
@@ -18421,7 +18435,7 @@ app.get("/api/wow-forever/achievements/me", async (req, res) => {
   }
 });
 
-/** Per-Discord-account Forever achievement rows, sorted by achievementCount desc then displayName. */
+/** Per-Discord-account Forever achievement rows, sorted by achievementCount desc then main character name. */
 async function buildForeverGuildAchievementMembers(bundle) {
   const allClaims = wowForeverClaimsListAll();
   const membersByNameKey = new Map();
@@ -18449,10 +18463,13 @@ async function buildForeverGuildAchievementMembers(bundle) {
       discordUserId && avatar
         ? `https://cdn.discordapp.com/avatars/${discordUserId}/${avatar}.png?size=64`
         : "";
+    const characterName = String(main?.characterName || "");
+    const rosterMember = membersByNameKey.get(wowForeverNormalizeNameKey(characterName)) || null;
     members.push({
       discordUserId,
       displayName: String(main?.displayName || claims[0]?.displayName || ""),
-      characterName: String(main?.characterName || ""),
+      characterName,
+      className: String(rosterMember?.className || ""),
       avatarUrl,
       achievementCount: result.achievementCount,
       frameTier: result.frame.frameTier,
@@ -18463,7 +18480,7 @@ async function buildForeverGuildAchievementMembers(bundle) {
 
   members.sort((a, b) => {
     if (b.achievementCount !== a.achievementCount) return b.achievementCount - a.achievementCount;
-    return String(a.displayName || "").localeCompare(String(b.displayName || ""));
+    return String(a.characterName || a.displayName || "").localeCompare(String(b.characterName || b.displayName || ""));
   });
   return members;
 }
@@ -18778,6 +18795,12 @@ app.get("/api/wow-forever/guild-progress", async (req, res) => {
     });
     const achievementMembers = await buildForeverGuildAchievementMembers(bundle);
     const extras = computeForeverCampaignExtras(members);
+    try {
+      const raid = await getCachedForeverRaidNight();
+      Object.assign(extras, raid?.wcl?.metrics || {});
+    } catch (error) {
+      console.warn("[forever-guild-progress] raid metrics failed:", error?.message || error);
+    }
     const metrics = computeGuildMetrics({ members, achievementMembers, extras });
 
     const sticky = await loadForeverGuildProgressSticky();
@@ -18867,6 +18890,147 @@ app.get("/api/wow-forever/guild-progress", async (req, res) => {
       ok: false,
       error: error?.message || "Failed to load Forever guild progress",
     });
+  }
+});
+
+function foreverRaidIdentityName(userId) {
+  const uid = String(userId || "").trim();
+  if (!uid) return "";
+  const identity = identityUserGetByDiscordId(uid);
+  const profile = profileGetByUserId(uid);
+  return String(profile?.displayName || identity?.displayName || identity?.raidHelperName || "").trim();
+}
+
+const foreverWclRaidCachePath = path.join(dataDir, "forever-wcl-raid-cache.json");
+
+async function loadForeverWclRaidCache() {
+  try {
+    const parsed = JSON.parse(await readFile(foreverWclRaidCachePath, "utf8"));
+    return parsed?.ok ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+async function saveForeverWclRaidCache(wcl) {
+  if (!wcl?.ok) return;
+  const tmpPath = `${foreverWclRaidCachePath}.tmp`;
+  await writeFile(tmpPath, JSON.stringify(wcl), "utf8");
+  await rename(tmpPath, foreverWclRaidCachePath);
+}
+
+async function getCachedForeverRaidNight({ forceRefresh = false } = {}) {
+  const now = Date.now();
+  if (!forceRefresh && cachedForeverRaidNight && cachedForeverRaidNightExpiresAt > now) {
+    return { ...cachedForeverRaidNight, cacheHit: true };
+  }
+  if (cachedForeverRaidNightInflight) return cachedForeverRaidNightInflight;
+  cachedForeverRaidNightInflight = (async () => {
+    const bundle = await getCachedForeverGuildRosterBundle();
+    const snapshot = await buildForeverRaidNightSnapshot({
+      members: bundle.members || [],
+      claims: wowForeverClaimsListAll(),
+      listEvents: () => fetchRaidHelperServerEvents(raidHelperDiscordGuildId()),
+      getEvent: (id) => fetchRaidHelperEventDetail(id),
+      identityName: foreverRaidIdentityName,
+    });
+    if (snapshot?.wcl?.ok && !snapshot?.wcl?.stale) {
+      try {
+        await saveForeverWclRaidCache(snapshot.wcl);
+      } catch (error) {
+        console.warn("[forever-wcl] cache save failed:", error?.message || error);
+      }
+    } else if (!snapshot?.wcl?.ok || !snapshot?.wcl?.facts) {
+      console.warn("[forever-wcl] snapshot unavailable:", snapshot?.wcl?.error || "missing facts");
+      const cachedWcl = await loadForeverWclRaidCache();
+      if (cachedWcl?.facts) {
+        snapshot.wcl = {
+          ...cachedWcl,
+          ok: true,
+          stale: true,
+          error: "",
+        };
+        snapshot.raidsByNameKey = countForeverLoggedRaidNights(bundle.members || [], snapshot.wcl);
+      }
+    }
+    const healthy = Boolean(snapshot?.wcl?.ok && snapshot?.wcl?.facts && !snapshot?.wcl?.stale);
+    cachedForeverRaidNight = snapshot;
+    cachedForeverRaidNightExpiresAt = Date.now() + (healthy ? 5 * 60_000 : 10 * 60_000);
+    return { ...snapshot, cacheHit: false };
+  })();
+  try {
+    return await cachedForeverRaidNightInflight;
+  } finally {
+    cachedForeverRaidNightInflight = null;
+  }
+}
+
+/**
+ * GET /api/wow-forever/raid-night
+ * Public Forever raid participation from Raid Helper + Warcraft Logs Forever when available.
+ */
+app.get("/api/wow-forever/raid-night", async (req, res) => {
+  try {
+    const snapshot = await getCachedForeverRaidNight();
+    const wclOk = Boolean(snapshot.wcl?.ok && snapshot.wcl?.facts);
+    return res.json({
+      ok: true,
+      fetchedAt: snapshot.fetchedAt,
+      cacheHit: Boolean(snapshot.cacheHit),
+      rhError: snapshot.rhError || "",
+      wcl: {
+        ok: wclOk,
+        needsOptIn: Boolean(snapshot.wcl?.needsOptIn),
+        error: wclOk
+          ? ""
+          : snapshot.wcl?.needsOptIn
+            ? "Warcraft Logs Forever still needs API access enabled."
+            : "Raid log facts will refresh shortly.",
+        pageUrl: snapshot.wcl?.pageUrl || "",
+        reports: snapshot.wcl?.reports || [],
+        facts: snapshot.wcl?.facts || null,
+        attendance: (snapshot.wcl?.attendance || []).map((row) => ({
+          startTime: row.startTime,
+          zoneName: row.zoneName,
+          players: (row.players || []).map((p) => ({ name: p.name })),
+        })),
+        reportFacts: (snapshot.wcl?.reportFacts || []).map((row) => ({
+          title: row.title,
+          zoneName: row.zoneName,
+          startTime: row.startTime,
+          url: row.url,
+          raidSize: row.raidSize || 0,
+          bracket: row.bracket || "",
+          bossKills: row.bossKills,
+          uniqueRaiders: row.uniqueRaiders,
+          raiderNames: Array.isArray(row.raiderNames) ? row.raiderNames : [],
+          bestParse: row.bestParse,
+          playerParses: Array.isArray(row.playerParses) ? row.playerParses : [],
+          mostDeaths: row.mostDeaths,
+          lastKill: row.lastKill,
+        })),
+      },
+      lastNight: snapshot.lastNight
+        ? {
+            title: snapshot.lastNight.title,
+            startTime: snapshot.lastNight.startTime,
+            upcoming: snapshot.lastNight.upcoming,
+          }
+        : null,
+      upcoming: (snapshot.upcoming || []).map((night) => ({
+        id: night.id,
+        title: night.title,
+        startTime: night.startTime,
+      })),
+      nights: (snapshot.nights || []).map((night) => ({
+        id: night.id,
+        title: night.title,
+        startTime: night.startTime,
+        upcoming: night.upcoming,
+      })),
+    });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: error?.message || "Failed to load Forever raid night" });
   }
 });
 
@@ -19076,6 +19240,28 @@ app.get("/api/admin/forever-links", async (req, res) => {
       }
     }
     suggestions.sort((a, b) => b.suggestScore - a.suggestScore || a.characterName.localeCompare(b.characterName));
+
+    try {
+      const raid = await getCachedForeverRaidNight();
+      const claimedKeys = new Set(linked.map((c) => c.nameKey).filter(Boolean));
+      const seen = new Set(suggestions.map((s) => s.nameKey));
+      for (const row of raid.suggestions || []) {
+        if (!row?.nameKey || claimedKeys.has(row.nameKey) || seen.has(row.nameKey)) continue;
+        seen.add(row.nameKey);
+        suggestions.unshift({
+          discordUserId: row.discordUserId,
+          displayName: row.displayName,
+          characterName: row.characterName,
+          nameKey: row.nameKey,
+          level: unlinked.find((c) => c.nameKey === row.nameKey)?.level || 0,
+          className: unlinked.find((c) => c.nameKey === row.nameKey)?.className || "",
+          suggestScore: row.matchKind === "exact" ? 98 : 88,
+          suggestReason: `Raid Helper signup “${row.signupName}” · ${row.eventTitle || "Forever raid"}`,
+        });
+      }
+    } catch (error) {
+      console.warn("[forever-links] raid helper suggestions failed:", error?.message || error);
+    }
 
     return res.json({
       ok: true,

@@ -26,7 +26,7 @@
     <link rel="stylesheet" href="/tailwind.css?v=20260506tw1" />
     <link rel="stylesheet" href="/wow-forever-squad.css?v=20261208plb-campaign-v2" />
     <link rel="stylesheet" href="/guild-leaderboard.css?v=20261127plb-gear-tier-v1" />
-    <link rel="stylesheet" href="/forever-achievements.css?v=20261208plb-campaign-v2" />
+    <link rel="stylesheet" href="/forever-achievements.css?v=20261229plb-frame-mains-v4" />
   </head>
   <body class="framework-bg-vivid wf-alliance">
     <div class="stars" id="stars" aria-hidden="true"></div>
@@ -67,7 +67,7 @@
             <p class="wf-kicker">Forever · &lt;Bulwark&gt;</p>
             <h2 id="fa-title" class="section-title">Achievements</h2>
             <p class="glb-lede muted">
-              Bulwark’s Forever campaign — claim a character, farm Pre-BiS, cap trades, and unlock guild phases together. Personal badges still mark your own frame tier.
+              Bulwark’s Forever campaign — Phase III is live. Raid achievements track Forever logs, first clears, attendance, and parses. Personal badges still mark your own frame tier.
             </p>
           </div>
         </section>
@@ -76,7 +76,7 @@
           <div class="fa-section-head">
             <div>
               <h3 id="fa-tiers-title" class="glb-board-heading">Guild campaign</h3>
-              <p class="glb-board-lede">Phase I–II are live and auto-tracked. Later phases stay locked until Forever raid and PvP tracking arrive.</p>
+              <p class="glb-board-lede">Phase I–III are live. Raid achievements track Forever logs: first clears, attendance, and parses. Later phases stay as story teasers.</p>
             </div>
             <p id="faTiersStatus" class="glb-status muted" role="status"></p>
           </div>
@@ -107,11 +107,22 @@
           </div>
         </section>
 
+        <section class="card surface-elevated fa-raid-card" aria-labelledby="fa-raid-title">
+          <div class="fa-section-head">
+            <div>
+              <h3 id="fa-raid-title" class="glb-board-heading">Raid logs</h3>
+              <p class="glb-board-lede">10-man, 20-man, and Onyxia stay separate. Each player’s highest parse uses class and parse colours.</p>
+            </div>
+            <p id="faRaidStatus" class="glb-status muted" role="status">Loading raid nights…</p>
+          </div>
+          <div id="faRaid" class="fa-raid" aria-live="polite"></div>
+        </section>
+
         <section class="card surface-elevated fa-guild-card" aria-labelledby="fa-guild-title">
           <div class="fa-section-head">
             <div>
               <h3 id="fa-guild-title" class="glb-board-heading">Guild progress</h3>
-              <p class="glb-board-lede">Discord-linked &lt;Bulwark&gt; members ranked by Forever achievements.</p>
+              <p class="glb-board-lede">Main characters ranked by Forever achievements.</p>
             </div>
             <p id="faGuildStatus" class="glb-status muted" role="status">Loading guild board…</p>
           </div>
@@ -137,6 +148,6 @@
     </div>
 
     <script defer src="/auth-ui.js?v=20261208plb-forever-ach-v1"></script>
-    <script defer src="/forever-achievements.js?v=20261208plb-campaign-v2"></script>
+    <script defer src="/forever-achievements.js?v=20261229plb-frame-mains-v4"></script>
   </body>
 </html>

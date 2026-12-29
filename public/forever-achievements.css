@@ -62,8 +62,8 @@
 }
 
 .fa-frame-chip img {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
 }
 
@@ -117,6 +117,146 @@
   line-height: 1.3;
   color: var(--text-muted, #93a4bd);
 }
+
+.fa-raid-nights,
+.fa-raid-roster,
+.fa-raid-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fa-raid-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  gap: 0.65rem;
+  margin: 0 0 0.85rem;
+}
+
+.fa-raid-stats div {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(232, 198, 117, 0.16);
+  border-radius: 8px;
+}
+
+.fa-raid-stats dt {
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--gold-light, #e8c96a);
+}
+
+.fa-raid-stats dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.fa-raid-facts {
+  display: grid;
+  gap: 0.35rem;
+  margin-bottom: 0.85rem;
+}
+
+.fa-raid-facts li,
+.fa-raid-nights a {
+  color: inherit;
+}
+
+.fa-raid-nights {
+  display: grid;
+  gap: 0.45rem;
+  margin-bottom: 0.85rem;
+}
+
+.fa-raid-nights li,
+.fa-raid-roster li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(232, 198, 117, 0.12);
+}
+
+.fa-raid-note {
+  margin: 0 0 0.75rem;
+  color: var(--text-secondary, #c9d4e8);
+}
+
+.fa-raid-note.is-warn {
+  color: #fde68a;
+}
+
+.fa-raid-roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.25rem 0.85rem;
+}
+
+.fa-raid-brackets {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.fa-raid-bracket {
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(232, 198, 117, 0.16);
+}
+
+.fa-raid-bracket h4 {
+  margin: 0 0 0.65rem;
+  font-family: var(--font-display, "Cinzel", serif);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.fa-raid-parses {
+  list-style: none;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.3rem 1rem;
+}
+
+.fa-raid-parses li {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(232, 198, 117, 0.12);
+}
+
+.fa-raid-parse {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.fa-raid-parse-meta {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-muted, #93a4bd);
+}
+
+.fa-raid-empty {
+  margin: 0;
+  color: var(--text-secondary, #c9d4e8);
+}
+
+.fa-raid-parses .class-warrior { color: #c79c6e; }
+.fa-raid-parses .class-paladin { color: #f58cba; }
+.fa-raid-parses .class-hunter { color: #abd473; }
+.fa-raid-parses .class-rogue { color: #fff569; }
+.fa-raid-parses .class-priest { color: #ffffff; }
+.fa-raid-parses .class-shaman { color: #0070dd; }
+.fa-raid-parses .class-mage { color: #69ccf0; }
+.fa-raid-parses .class-warlock { color: #9482c9; }
+.fa-raid-parses .class-druid { color: #ff7d0a; }
+
+.fa-raid-parse.parse-100 { color: #e5cc80; }
+.fa-raid-parse.parse-99 { color: #e268a8; }
+.fa-raid-parse.parse-95 { color: #ff8000; }
+.fa-raid-parse.parse-75 { color: #a335ee; }
+.fa-raid-parse.parse-50 { color: #0070ff; }
+.fa-raid-parse.parse-25 { color: #1eff00; }
+.fa-raid-parse.parse-0 { color: #9d9d9d; }
 
 .fa-guild {
   display: grid;
@@ -200,6 +340,10 @@
   color: var(--gold-highlight, #f4dea1);
 }
 
+.fa-guild-count-short {
+  display: none;
+}
+
 .fa-guild-frame {
   display: inline-flex;
   align-items: center;
@@ -210,8 +354,8 @@
 }
 
 .fa-guild-frame img {
-  width: 22px;
-  height: 22px;
+  width: 40px;
+  height: 40px;
   object-fit: contain;
 }
 
@@ -532,7 +676,53 @@
 
   .fa-guild-table th,
   .fa-guild-table td {
-    padding: 0.55rem 0.6rem;
+    padding: 0.55rem 0.45rem;
+  }
+
+  .fa-guild-table th:first-child,
+  .fa-guild-rank {
+    display: none;
+  }
+
+  .fa-guild-name {
+    white-space: normal;
+  }
+
+  .fa-guild-count-full {
+    display: none;
+  }
+
+  .fa-guild-count-short {
+    display: inline;
+  }
+
+  .fa-guild-table th:nth-child(3),
+  .fa-guild-count {
+    width: 3.2rem;
+    text-align: center;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+  }
+
+  .fa-guild-frame img {
+    width: 36px;
+    height: 36px;
+  }
+
+  .fa-guild-frame-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .fa-guild-frame {
+    position: relative;
   }
 
   .fa-tier {
